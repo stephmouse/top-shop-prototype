@@ -119,10 +119,9 @@ export function getOrCreateClientToken(): string {
   return makeRandomToken();
 }
 
-export function getOrCreateGuestToken(roomCode: string, guestName: string): string {
+export function getOrCreateGuestToken(roomCode: string, _guestName?: string): string {
   const code = normalizeRoomCode(roomCode) || 'ROOM';
-  const safeName = guestName.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') || 'guest';
-  const key = `top_shop_guest_tok_${code}_${safeName}`;
+  const key = `top_shop_guest_tok_${code}`;
   try {
     if (typeof window !== 'undefined' && window.sessionStorage) {
       const existing = window.sessionStorage.getItem(key);

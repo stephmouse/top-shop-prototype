@@ -17,6 +17,7 @@ import { resetPlayersHudCache, stageCashbackHud } from './playerCardView';
 import { renderRouteOverlay } from './routeOverlay';
 import type { SoundFxController } from './soundFx';
 import { diffGameStates } from './stateDiff';
+import { getDisplayPlayerColor } from './themeConfig';
 import { createTurnCueTracker } from './turnCue';
 import { resolveWinReason } from './victoryModal';
 
@@ -147,6 +148,15 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
   ): void {
     const state = options.getState();
     const reconnecting = netSession.isReconnecting();
+    const isLocalTurnNow = canAct && state.phase !== 'GAME_OVER';
+    if (isLocalTurnNow) {
+      const turnColor = getDisplayPlayerColor(state.activePlayerIndex, getActivePlayer(state).color);
+      actionBox.classList.add('is-your-turn-box');
+      actionBox.style.setProperty('--active-turn-color', turnColor);
+    } else {
+      actionBox.classList.remove('is-your-turn-box');
+      actionBox.style.removeProperty('--active-turn-color');
+    }
     lastRenderedCanAct = canAct;
     lastRenderedRemoteSpin = remoteSpin;
     lastRenderedRemoteStop = remoteStop;

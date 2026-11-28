@@ -111,7 +111,7 @@ export function createTopbar(options: TopbarOptions): TopbarController {
   let saveTimer: number | null = null;
   const homeBtn = options.onOpenHome ? makeButton('Home', options.onOpenHome) : null;
   const howToBtn = options.onOpenHowToPlay ? makeButton('How to Play', options.onOpenHowToPlay) : null;
-  const appearanceBtn = options.onOpenAppearance ? makeButton('🎨 Appearance', options.onOpenAppearance) : null;
+  const appearanceBtn = options.onOpenAppearance ? makeButton('🎨 Appearance & UI', options.onOpenAppearance) : null;
   const setupBtn = makeButton('Match Setup', options.onOpenSetup, true);
   const onlineBtn = makeButton('Online Lobby', options.onOpenLobby);
   onlineBtn.className = 'topbar-online-btn';

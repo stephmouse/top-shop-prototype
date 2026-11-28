@@ -1,8 +1,10 @@
 # Top Shop Prototype
 
+**[▶ Play Live in Your Browser](https://stephmouse.github.io/top-shop-prototype/)** · **[📦 Releases & Version History](https://github.com/stephmouse/top-shop-prototype/releases)** · **[🗺️ Roadmap](ROADMAP.md)**
+
 An unofficial, browser-based TypeScript & Vite fan recreation of the PlayStation board and store-management game ***Board Game: Top Shop*** (originally released in Japan as ***Tenant Wars***, US release `SLUS-013.33`).
 
-> **Work-in-Progress Prototype:** This project is an active WIP prototype currently in early playtesting using CSS Grid, SVG, and synthesized Web Audio placeholder visuals. You can play the current build directly in your browser at **[stephmouse.github.io/top-shop-prototype](https://stephmouse.github.io/top-shop-prototype/)** (or run it locally—see [Contributing & Local Development](#contributing--local-development)).
+> **Work-in-Progress Prototype:** This project is an active WIP prototype currently in early playtesting using CSS Grid, SVG, and synthesized Web Audio placeholder visuals.
 >
 > **AI-Assisted Development Notice:** This project was built with substantial **AI coding and reverse-engineering assistance** (alongside human design, direction, verification, and playtesting). I want to be upfront and transparent so anyone who prefers not to use AI-assisted projects can make an informed choice.
 
@@ -23,7 +25,7 @@ Gameplay formulas, stage layouts, store catalogs, and probability tables are mod
 
 ## New Features Beyond the Original PS1 Game
 
-- **2–6 Players & Custom First Turn:** Expanded from 4 to 2–6 player seats with configurable **First Turn** selection (pick a specific player or **Random Player**).
+- **2–8 Players & Custom First Turn:** Expanded from the PS1 2–4P/6P setups to **2–8 players** with configurable **First Turn** selection (pick a specific player or **Random Player**).
 - **Serverless Online P2P Multiplayer (Hybrid Local + Online):** Host WebRTC rooms directly in the browser via **PeerJS** with 6-character Room Codes and `?room=` invite links. Mix local couch seats (`Host`) and remote players (`Guest`) in the same match, accommodate extra viewers as Spectators, auto-lock connected guest slots in Match Setup, and update your name, color, or standee live after connecting (`UPDATE_PROFILE`).
 - **Start Hub Landing Page & Persistence:** Dedicated **Start Hub** (`Home`) with unified standee customization, conditional **Resume Previous Match** / **Discard Save** for auto-saved games, manual Save/Load slots, and `top-shop-config.json` export/import.
 - **Animal Standee Builder & Custom Photo Cropper:** Customize 16 animal species (coat markings, hairstyles, eye moods, accessories, and color pickers) or upload and crop a custom photo (`PNG`, `JPG`, `WebP`, `GIF`, `AVIF`) shared per session via `AVATAR_SYNC`.
@@ -38,7 +40,7 @@ Gameplay formulas, stage layouts, store catalogs, and probability tables are mod
 You can play the current prototype right now in your browser at **[stephmouse.github.io/top-shop-prototype](https://stephmouse.github.io/top-shop-prototype/)** (before a dedicated site launches later), or run it locally via [Contributing & Local Development](#contributing--local-development).
 
 On the **Start Hub**, customize your standee, name, and shoes, then choose:
-- **Play Local Match** — configure 2–6 seats, stage, rules, and turn order for couch/pass-and-play.
+- **Play Local Match** — configure 2–8 seats, stage, rules, and turn order for couch/pass-and-play.
 - **Host Online Session** — generate a Room Code & invite link for friends (or open another tab with `?room=CODE` to test solo).
 - **Join Online Room** — enter a host's Room Code (or open an invite link) to join with your profile.
 
@@ -98,5 +100,5 @@ npm run preview    # Preview the production bundle locally
 ## Credits & Acknowledgements
 
 - **Original Game:** ***Board Game: Top Shop*** (***Tenant Wars***), developed by **KID** and published in North America by **A1 Games** (`SLUS-013.33`). All original game concepts, names, and designs belong to their respective owners.
-- **Dreen:** Author of the [*Board Game: Top Shop* FAQ/Guide on GameFAQs](https://gamefaqs.gamespot.com/ps/20257-board-game-top-shop/faqs), which served as an essential early reference for original US store/item names, prices, events, and Bank rewards.
-- **Christopher Childress (`satelliteoflove`):** Creator of [`satelliteoflove/topshop-english-fix`](https://github.com/satelliteoflove/topshop-english-fix), whose engine notes and disassembly documentation were invaluable for verifying event reachability, sale percentages, shop pricing mechanics, and clarifying misleading English strings in the original US localization.
+- **Dreen:** Author of the [*Board Game: Top Shop* FAQ/Guide on GameFAQs](https://gamefaqs.gamespot.com/ps/20257-board-game-top-shop/faqs), which served as great early reference for original US store/item names, prices, events, and Bank rewards.
+- **Christopher Childress (`satelliteoflove`):** Creator of [`satelliteoflove/topshop-english-fix`](https://github.com/satelliteoflove/topshop-english-fix), whose engine notes and disassembly documentation were helpful for verifying event reachability, sale percentages, shop pricing mechanics, and clarifying misleading English strings in the original US localization.

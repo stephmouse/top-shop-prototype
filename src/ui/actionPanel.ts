@@ -55,28 +55,24 @@ function renderMovementBar(stack: HTMLElement, state: GameState, dispatch: Dispa
   if (isVerticalFork) {
     pair.append(
       makeBtn('↑ Up', () => dispatch({ type: 'CHOOSE_DIRECTION', direction: 'up' }), {
-        primary: true,
         disabled: !dirs.includes('up'),
-        className: 'move-dir-btn',
+        className: 'move-dir-btn is-dir-choice',
       }),
       makeBtn('↓ Down', () => dispatch({ type: 'CHOOSE_DIRECTION', direction: 'down' }), {
-        primary: true,
         disabled: !dirs.includes('down'),
-        className: 'move-dir-btn',
+        className: 'move-dir-btn is-dir-choice',
       })
     );
     actions.appendChild(makeBtn('Undo Step', () => dispatch({ type: 'UNDO_STEP' }), { disabled: !canUndo }));
   } else if (state.phase === 'CHOOSE_DIRECTION') {
     pair.append(
       makeBtn('← Left', () => dispatch({ type: 'CHOOSE_DIRECTION', direction: 'left' }), {
-        primary: true,
         disabled: !dirs.includes('left'),
-        className: 'move-dir-btn',
+        className: 'move-dir-btn is-dir-choice',
       }),
       makeBtn('→ Right', () => dispatch({ type: 'CHOOSE_DIRECTION', direction: 'right' }), {
-        primary: true,
         disabled: !dirs.includes('right'),
-        className: 'move-dir-btn',
+        className: 'move-dir-btn is-dir-choice',
       })
     );
   } else if (state.phase === 'STEPPING') {
@@ -130,8 +126,14 @@ function appendUndoControls(
   if (isLandedPrompt && !canUndo) return;
 
   const resetLabel = isLandedPrompt ? 'Change Route (Esc)' : 'Reset Move (Esc)';
-  stack.appendChild(makeBtn('Undo Step', () => dispatch({ type: 'UNDO_STEP' }), { disabled: !canUndo }));
-  stack.appendChild(makeBtn(resetLabel, () => dispatch({ type: 'CANCEL_MOVE' }), { disabled: !canUndo }));
+  const undoBtn = makeBtn('Undo Step', () => dispatch({ type: 'UNDO_STEP' }), { disabled: !canUndo });
+  const resetBtn = makeBtn(resetLabel, () => dispatch({ type: 'CANCEL_MOVE' }), { disabled: !canUndo });
+  if (isLandedPrompt) {
+    undoBtn.dataset.choiceNav = 'true';
+    resetBtn.dataset.choiceNav = 'true';
+  }
+  stack.appendChild(undoBtn);
+  stack.appendChild(resetBtn);
 }
 
 export interface ActionPanelViewOptions {
@@ -373,11 +375,16 @@ function renderActionPanelBody(
         : `Winner: ${winners[0] ?? 'Unknown'}!`;
     stack.appendChild(msg);
     if (viewOptions.onOpenVictory) {
-      stack.appendChild(makeBtn('🏆 View Match Results', viewOptions.onOpenVictory, { primary: true }));
+      stack.appendChild(
+        createChoiceButton('🏆 View Match Results', viewOptions.onOpenVictory, { primary: true, confirm: true })
+      );
     }
     if (viewOptions.onOpenSetup) {
       stack.appendChild(
-        makeBtn('Match Setup / New Match', viewOptions.onOpenSetup, { primary: !viewOptions.onOpenVictory })
+        createChoiceButton('Match Setup / New Match', viewOptions.onOpenSetup, {
+          primary: !viewOptions.onOpenVictory,
+          confirm: !viewOptions.onOpenVictory,
+        })
       );
     }
   }

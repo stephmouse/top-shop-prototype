@@ -3,6 +3,7 @@ import type { GameAction } from '../engine/actions';
 import { getActivePlayer } from '../engine/helpers';
 import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
 import type { GameState, PencilFace } from '../engine/types';
+import { getContrastInk } from './hudView';
 import { getDisplayPlayerColor } from './themeConfig';
 
 type DispatchFn = (action: GameAction) => void;
@@ -147,7 +148,11 @@ export function renderPencilPanel(
   const eraser = Object.assign(document.createElement('div'), { className: 'pencil-eraser' });
   const ferruleLeft = Object.assign(document.createElement('div'), { className: 'pencil-ferrule pencil-ferrule--left' });
   const ownerBand = Object.assign(document.createElement('div'), { className: 'pencil-owner-band' });
-  ownerBand.style.setProperty('--owner-color', getDisplayPlayerColor(state.activePlayerIndex, active.color));
+  const ownerColor = getDisplayPlayerColor(state.activePlayerIndex, active.color);
+  const ownerInk = getContrastInk(ownerColor);
+  ownerBand.style.setProperty('--owner-color', ownerColor);
+  assembly.style.setProperty('--pencil-color', ownerColor);
+  assembly.style.setProperty('--pencil-ink', ownerInk);
   const ferruleRight = Object.assign(document.createElement('div'), { className: 'pencil-ferrule pencil-ferrule--right' });
 
   const prismWrap = Object.assign(document.createElement('div'), { className: 'pencil-prism-wrap' });

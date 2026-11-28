@@ -11,7 +11,7 @@ import type { RollingStatHandle } from './cashCounter';
 import { resolvePlayerAvatar } from './hudView';
 import type { HudNetInfo } from './hudView';
 import { collectStatusChips, makeMetaChip, resolveNetBadge } from './playerCardMeta';
-import { getDisplayPlayerColor } from './themeConfig';
+import { getDisplayPlayerColor, getReadablePlayerTextColor } from './themeConfig';
 
 export const CASHBACK_BEAT2_MS = 820;
 
@@ -196,7 +196,7 @@ function patchCard(
     ref.lastAvatarKey = avatarKey;
   }
 
-  ref.nameSpan.style.color = displayColor;
+  ref.nameSpan.style.color = getReadablePlayerTextColor(idx, player.color);
   ref.nameSpan.textContent = `P${idx + 1} ${player.name}`;
 
   const badge = resolveNetBadge(idx, netInfo);

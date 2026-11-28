@@ -17,7 +17,7 @@ import {
 } from './boardPickState';
 import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow } from './choiceUi';
 import { formatLotLabel, groupEmptyLotsBySection } from './lotLabels';
-import { getDisplayPlayerColor } from './themeConfig';
+import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
 type DispatchFn = (action: GameAction) => void;
 
@@ -72,7 +72,7 @@ export function renderEventPickPanel(
     const applyBtn = Object.assign(document.createElement('button'), {
       type: 'button',
       className: 'primary',
-      textContent: 'Apply Event (Space)',
+      textContent: 'Apply Event (Space / Enter)',
     });
     applyBtn.dataset.pencilPrimary = 'true';
     applyBtn.addEventListener('click', commitPick);
@@ -162,7 +162,7 @@ export function renderEventStorePanel(
       const confirmId = getEventSelectedShopId(state);
       const { headerRow, promptEl } = makeChoiceHeaderRow(
         skipBtn ? [skipBtn] : [],
-        `Convert captured top-value store into ★ ${activeSpec?.name ?? 'Signature Store'}? (click twice or press 1–9 then Enter):`
+        `Convert captured top-value store into ★ ${activeSpec?.name ?? 'Signature Store'}? (click twice or press 1–9 then Space / Enter):`
       );
       if (skipBtn) list.appendChild(headerRow);
       if (promptEl) list.appendChild(promptEl);
@@ -197,7 +197,7 @@ export function renderEventStorePanel(
       const confirmId = getEventSelectedShopId(state);
       const { headerRow, promptEl } = makeChoiceHeaderRow(
         skipBtn ? [skipBtn] : [],
-        `Pick a store to sell at ${prompt.multiplier}x (click twice or press 1–9 then Enter):`
+        `Pick a store to sell at ${prompt.multiplier}x (click twice or press 1–9 then Space / Enter):`
       );
       if (skipBtn) list.appendChild(headerRow);
       if (promptEl) list.appendChild(promptEl);
@@ -246,7 +246,7 @@ export function renderEventStorePanel(
         const topControls = skipBtn ? [backBtn, skipBtn] : [backBtn];
         const { headerRow, promptEl } = makeChoiceHeaderRow(
           topControls,
-          `Pick store type to open at ${formatLotLabel(state, pickedSlot)} (click twice or press 1–3 then Enter):`
+          `Pick store type to open at ${formatLotLabel(state, pickedSlot)} (click twice or press 1–3 then Space / Enter):`
         );
         list.appendChild(headerRow);
         if (promptEl) list.appendChild(promptEl);
@@ -258,6 +258,7 @@ export function renderEventStorePanel(
           undefined,
           Boolean(activeSpec?.name)
         );
+        const storeSort = getActiveThemePreferences().storeOpenSort;
         const optionsWithCost = getAllowedStoreTypeIds(state, active.id, pickedSlot.segmentId)
           .map((id) => {
             const def = STORE_TYPES[id];
@@ -275,7 +276,7 @@ export function renderEventStorePanel(
             };
           })
           .filter((x): x is NonNullable<typeof x> => Boolean(x))
-          .sort((a, b) => b.openCost - a.openCost);
+          .sort((a, b) => (storeSort === 'cheapest' ? a.openCost - b.openCost : b.openCost - a.openCost));
 
         if (sigElig.canOpenAsSignature && sigElig.highValueTypeId && activeSpec?.name) {
           const hvDef = STORE_TYPES[sigElig.highValueTypeId];

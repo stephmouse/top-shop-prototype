@@ -195,7 +195,7 @@ export function renderBankPanel(
         setBankPendingRewardId(state, null);
         dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: 'bank_01_earn_1pt' });
       },
-      { primary: true, skip: true }
+      { primary: true, confirm: true, skip: true }
     );
 
     const filterLabel = document.createElement('label');

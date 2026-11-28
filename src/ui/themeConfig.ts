@@ -2,6 +2,8 @@ export type ThemePresetId = 'midnight' | 'retro_ps1' | 'sakura' | 'arcade_neon' 
 
 export type ColorBlindMode = 'off' | 'deuteranopia' | 'protanopia' | 'tritanopia' | 'high_contrast';
 
+export type PurchaseSortOrder = 'cheapest' | 'expensive';
+
 export interface ThemePreferences {
   presetId: ThemePresetId;
   customBg: string;
@@ -10,6 +12,9 @@ export interface ThemePreferences {
   colorBlindMode: ColorBlindMode;
   showOwnerBadges: boolean;
   colorCodeCash: boolean;
+  rivalBuySort: PurchaseSortOrder;
+  storeOpenSort: PurchaseSortOrder;
+  restockSort: PurchaseSortOrder;
 }
 
 export interface ThemePresetDef {
@@ -92,6 +97,9 @@ export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
   colorBlindMode: 'off',
   showOwnerBadges: false,
   colorCodeCash: true,
+  rivalBuySort: 'cheapest',
+  storeOpenSort: 'expensive',
+  restockSort: 'expensive',
 };
 
 function parseHex(hex: string): [number, number, number] {
@@ -133,6 +141,16 @@ function pickBestInk(bgHex: string, lightInk: string, darkInk: string): string {
   return contrastRatio(bgHex, darkInk) >= contrastRatio(bgHex, lightInk) ? darkInk : lightInk;
 }
 
+function ensureReadableInk(fgHex: string, bgHex: string, targetContrast = 4.8): string {
+  if (contrastRatio(fgHex, bgHex) >= targetContrast) return fgHex;
+  const target = relativeLuminance(bgHex) > 0.42 ? '#0b0e14' : '#ffffff';
+  for (let step = 1; step <= 10; step++) {
+    const candidate = mixHex(fgHex, target, step * 0.1);
+    if (contrastRatio(candidate, bgHex) >= targetContrast) return candidate;
+  }
+  return target;
+}
+
 export function sanitizeThemePreferences(raw: unknown): ThemePreferences {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_THEME_PREFERENCES };
   const rec = raw as Record<string, unknown>;
@@ -145,6 +163,8 @@ export function sanitizeThemePreferences(raw: unknown): ThemePreferences {
     : 'off';
   const cleanHex = (val: unknown, fb: string) =>
     typeof val === 'string' && HEX_RE.test(val.trim()) ? val.trim().toLowerCase() : fb;
+  const cleanSort = (val: unknown, fb: PurchaseSortOrder): PurchaseSortOrder =>
+    val === 'cheapest' || val === 'expensive' ? val : fb;
 
   return {
     presetId: validPreset,
@@ -154,6 +174,9 @@ export function sanitizeThemePreferences(raw: unknown): ThemePreferences {
     colorBlindMode: validCb,
     showOwnerBadges: typeof rec.showOwnerBadges === 'boolean' ? rec.showOwnerBadges : validCb !== 'off',
     colorCodeCash: typeof rec.colorCodeCash === 'boolean' ? rec.colorCodeCash : true,
+    rivalBuySort: cleanSort(rec.rivalBuySort, DEFAULT_THEME_PREFERENCES.rivalBuySort),
+    storeOpenSort: cleanSort(rec.storeOpenSort, DEFAULT_THEME_PREFERENCES.storeOpenSort),
+    restockSort: cleanSort(rec.restockSort, DEFAULT_THEME_PREFERENCES.restockSort),
   };
 }
 
@@ -339,12 +362,25 @@ export function deriveThemeTokens(prefs: ThemePreferences): DerivedThemeTokens {
   const primaryInk = contrastRatio(primaryBg, '#ffffff') >= 4.5 ? '#ffffff' : pickBestInk(primaryBg, '#ffffff', '#0b0e14');
   const cashOnAccent = primaryInk;
 
+  const tintGoodBg = mixHex(panel, statusGood, isLight ? 0.14 : 0.16);
+  const tintBadBg = mixHex(panel, statusBad, isLight ? 0.14 : 0.16);
+  const tintWarnBg = mixHex(panel, statusWarn, isLight ? 0.18 : 0.15);
+  const tintInfoBg = mixHex(panel, statusInfo, isLight ? 0.14 : 0.16);
+  const tintGoodInk = ensureReadableInk(isLight ? statusGood : mixHex(statusGood, '#ffffff', 0.45), tintGoodBg);
+  const tintBadInk = ensureReadableInk(isLight ? statusBad : mixHex(statusBad, '#ffffff', 0.45), tintBadBg);
+  const tintWarnInk = ensureReadableInk(isLight ? statusWarn : mixHex(statusWarn, '#ffffff', 0.45), tintWarnBg);
+  const tintInfoInk = ensureReadableInk(isLight ? statusInfo : mixHex(statusInfo, '#ffffff', 0.45), tintInfoBg);
+  const keycapBg = isLight ? mixHex(panel, '#0f172a', 0.08) : mixHex(panel, '#ffffff', 0.1);
+  const keycapBorder = isLight ? mixHex(panel, '#0f172a', 0.24) : mixHex(panel, '#ffffff', 0.24);
+  const keycapInk = isLight ? '#1e293b' : '#cbd5e1';
+
   return {
     isLight,
     vars: {
       '--bg': bg,
       '--surface-deep': surfaceDeep,
       '--surface-card': surfaceCard,
+      '--surface-mid': surfaceCard,
       '--panel': panel,
       '--panel-elevated': panelElevated,
       '--border': border,
@@ -361,6 +397,17 @@ export function deriveThemeTokens(prefs: ThemePreferences): DerivedThemeTokens {
       '--status-warn': statusWarn,
       '--status-bad': statusBad,
       '--status-info': statusInfo,
+      '--tint-good-bg': tintGoodBg,
+      '--tint-good-ink': tintGoodInk,
+      '--tint-bad-bg': tintBadBg,
+      '--tint-bad-ink': tintBadInk,
+      '--tint-warn-bg': tintWarnBg,
+      '--tint-warn-ink': tintWarnInk,
+      '--tint-info-bg': tintInfoBg,
+      '--tint-info-ink': tintInfoInk,
+      '--keycap-bg': keycapBg,
+      '--keycap-border': keycapBorder,
+      '--keycap-ink': keycapInk,
       '--cash-color': statusGood,
       '--cash-loss-color': statusBad,
       '--cash-on-accent': cashOnAccent,
@@ -420,6 +467,13 @@ export function getDisplayPlayerColor(playerIndex: number, rawColor: string): st
   if (mode === 'off') return rawColor;
   const palette = COLOR_BLIND_PALETTES[mode];
   return palette[((playerIndex % palette.length) + palette.length) % palette.length] ?? rawColor;
+}
+
+/** Ensures player name ink maintains legible contrast against the current HUD panel background. */
+export function getReadablePlayerTextColor(playerIndex: number, rawColor: string): string {
+  const base = getDisplayPlayerColor(playerIndex, rawColor);
+  const { vars } = deriveThemeTokens(activePrefs);
+  return ensureReadableInk(base, vars['--panel']!, 3.4);
 }
 
 export function getSeatDashArray(playerIndex: number): string {

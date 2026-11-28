@@ -121,6 +121,39 @@ describe('Theme Presets & Contrast Derivation', () => {
     expect(clean.colorBlindMode).toBe('deuteranopia');
     expect(clean.showOwnerBadges).toBe(true);
     expect(clean.colorCodeCash).toBe(true);
+    expect(clean.rivalBuySort).toBe('cheapest');
+    expect(clean.storeOpenSort).toBe('expensive');
+    expect(clean.restockSort).toBe('expensive');
+
+    const sorted = sanitizeThemePreferences({
+      rivalBuySort: 'expensive',
+      storeOpenSort: 'cheapest',
+      restockSort: 'cheapest',
+    });
+    expect(sorted.rivalBuySort).toBe('expensive');
+    expect(sorted.storeOpenSort).toBe('cheapest');
+    expect(sorted.restockSort).toBe('cheapest');
+  });
+
+  it('derives WCAG AA tint and keycap tokens across light/dark presets and CVD modes', () => {
+    for (const preset of THEME_PRESETS) {
+      for (const mode of ['off', 'deuteranopia', 'protanopia', 'tritanopia', 'high_contrast'] as const) {
+        const { vars } = deriveThemeTokens({
+          ...DEFAULT_THEME_PREFERENCES,
+          presetId: preset.id,
+          customBg: preset.bg,
+          customPanel: preset.panel,
+          customAccent: preset.accent,
+          colorBlindMode: mode,
+        });
+        expect(vars['--surface-mid']).toBe(vars['--surface-card']);
+        expect(contrastRatio(vars['--tint-good-bg']!, vars['--tint-good-ink']!)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(vars['--tint-bad-bg']!, vars['--tint-bad-ink']!)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(vars['--tint-warn-bg']!, vars['--tint-warn-ink']!)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(vars['--tint-info-bg']!, vars['--tint-info-ink']!)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(vars['--keycap-bg']!, vars['--keycap-ink']!)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
 

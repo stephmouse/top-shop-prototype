@@ -75,7 +75,7 @@ export function createHomeModal(options: HomeModalOptions): HomeModalController 
     mk('span', 'setup-muted', 'Mall Tycoon · Local Couch & Online P2P')
   );
   const headerBtns = mk('div', 'setup-btn-row');
-  if (options.onOpenAppearance) headerBtns.appendChild(mkBtn('🎨 Appearance', () => options.onOpenAppearance?.()));
+  if (options.onOpenAppearance) headerBtns.appendChild(mkBtn('🎨 Appearance & UI', () => options.onOpenAppearance?.()));
   if (options.onOpenHowToPlay) headerBtns.appendChild(mkBtn('How to Play', () => options.onOpenHowToPlay?.()));
   headerBtns.appendChild(mkBtn('View Board', close));
   header.append(titleWrap, headerBtns);

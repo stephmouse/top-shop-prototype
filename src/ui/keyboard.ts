@@ -1,6 +1,7 @@
 import type { DirectionChoice, GameAction } from '../engine/actions';
 import { canCancelMove, getActivePlayer, getAvailableDirections } from '../engine/helpers';
 import type { GameState } from '../engine/types';
+import { pickSpatialNavTarget, type NavDirection } from './spatialNav';
 
 export interface KeyboardBindOptions {
   getState: () => GameState;
@@ -119,10 +120,12 @@ export function bindKeyboardControls({
     }
 
     if ((state.phase === 'ROLL_PENCIL' || state.phase === 'EVENT_PICK') && (e.key === ' ' || e.key === 'Enter')) {
-      stopHold();
       const pencilBtn = actionBox.querySelector<HTMLButtonElement>('[data-pencil-primary="true"]');
-      if (pencilBtn && !pencilBtn.disabled) { e.preventDefault(); pencilBtn.click(); }
-      return;
+      if (pencilBtn) {
+        stopHold();
+        if (!pencilBtn.disabled) { e.preventDefault(); pencilBtn.click(); }
+        return;
+      }
     }
 
     if ((e.key === 'Escape' || e.key === 'Backspace') && canCancelMove(state)) {
@@ -139,6 +142,9 @@ export function bindKeyboardControls({
         }
       };
 
+      if (actionBox.classList.contains('is-landing-guard') && e.key === ' ') {
+        e.preventDefault();
+      }
       if (!actionBox.classList.contains('is-landing-guard')) {
         if (e.key >= '1' && e.key <= '9') {
           clearNavHighlight();
@@ -187,27 +193,36 @@ export function bindKeyboardControls({
           ).filter((b) => !b.disabled);
           if (navBtns.length > 0) {
             e.preventDefault();
-            const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+            const navDir: NavDirection =
+              e.key === 'ArrowDown'
+                ? 'down'
+                : e.key === 'ArrowUp'
+                  ? 'up'
+                  : e.key === 'ArrowRight'
+                    ? 'right'
+                    : 'left';
             const curIdx = navBtns.findIndex((b) => b.classList.contains('is-kbd-active'));
-            const nextIdx = curIdx === -1 ? (delta > 0 ? 0 : navBtns.length - 1) : (curIdx + delta + navBtns.length) % navBtns.length;
-            clearNavHighlight();
-            const nextBtn = navBtns[nextIdx]!;
-            nextBtn.classList.add('is-kbd-active');
-            nextBtn.scrollIntoView?.({ block: 'nearest' });
-            nextBtn.focus?.({ preventScroll: true });
+            const rects = navBtns.map((b) => b.getBoundingClientRect());
+            const nextIdx = pickSpatialNavTarget(rects, curIdx, navDir);
+            if (nextIdx >= 0) {
+              clearNavHighlight();
+              const nextBtn = navBtns[nextIdx]!;
+              nextBtn.classList.add('is-kbd-active');
+              nextBtn.scrollIntoView?.({ block: 'nearest' });
+              nextBtn.focus?.({ preventScroll: true });
+            }
           }
           return;
         }
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
           const navBtn = actionBox.querySelector<HTMLButtonElement>('button[data-choice-nav="true"].is-kbd-active');
           if (navBtn && !navBtn.disabled) {
-            e.preventDefault();
             navBtn.click();
             return;
           }
           const btn = actionBox.querySelector<HTMLButtonElement>('button[data-choice-confirm="true"]');
           if (btn && !btn.disabled) {
-            e.preventDefault();
             btn.click();
           }
           return;

@@ -11,9 +11,9 @@ import {
   getDeliverShopSelectionInfo,
   setDeliverSelectedShopId,
 } from './boardPickState';
-import { createChoiceButton, makeChoiceHeaderRow } from './choiceUi';
+import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow } from './choiceUi';
 import { setMoneyText } from './moneyText';
-import { getDisplayPlayerColor } from './themeConfig';
+import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
 export type DispatchFn = (action: GameAction) => void;
 
@@ -75,6 +75,7 @@ function appendStorePickerStep(
   syncedSignatures?: Readonly<Record<string, SignatureStoreSpec>>
 ): void {
   const landedShopId = getTile(state, getActivePlayer(state).tileId).shopSlotId;
+  const noDeliverChoices = !candidateShops.some(isSelectable);
   const cancelBtn = createChoiceButton(
     getCancelLabel(state, mode),
     () => {
@@ -83,7 +84,8 @@ function appendStorePickerStep(
       dispatch({ type: 'SKIP_DELIVER' });
     },
     {
-      primary: !candidateShops.some(isSelectable),
+      primary: noDeliverChoices,
+      confirm: noDeliverChoices,
       back: state.deliverMode !== null,
       skip: true,
     }
@@ -170,7 +172,7 @@ function appendRestockStep(
   const currentTotal = getShopTotalStock(shop);
 
   const submitBtn = createChoiceButton(
-    'Confirm Delivery (Enter)',
+    'Confirm Delivery (Space / Enter)',
     () => {
       onHoverShop?.(null);
       setDeliverSelectedShopId(state, null);
@@ -178,21 +180,35 @@ function appendRestockStep(
     },
     { primary: true, confirm: true }
   );
-  const undoBtn = makePanelButton('Undo Last (- / Z)', () => {
+  const makeKeyActionButton = (keyLabel: string, label: string, onClick: () => void): HTMLButtonElement => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice-btn';
+    btn.dataset.choiceNav = 'true';
+    const keycap = document.createElement('span');
+    keycap.className = keyLabel.length > 1 ? 'choice-keycap choice-keycap--wide' : 'choice-keycap';
+    keycap.textContent = keyLabel;
+    const textEl = document.createElement('span');
+    textEl.className = 'choice-btn-label';
+    textEl.textContent = label;
+    btn.append(keycap, textEl);
+    btn.addEventListener('click', onClick);
+    return btn;
+  };
+
+  const undoBtn = makeKeyActionButton('-/Z', 'Undo Last', () => {
     const lastId = addedStack.pop();
     if (!lastId) return;
     order[lastId] = Math.max(0, (order[lastId] ?? 0) - 1);
     refreshAll();
   });
-  undoBtn.type = 'button';
   undoBtn.dataset.restockUndo = 'true';
 
-  const clearBtn = makePanelButton('Clear (C)', () => {
+  const clearBtn = makeKeyActionButton('C', 'Clear', () => {
     for (const k of Object.keys(order)) order[k] = 0;
     addedStack.length = 0;
     refreshAll();
   });
-  clearBtn.type = 'button';
   clearBtn.dataset.restockClear = 'true';
 
   const rowUpdaters: Array<(addQty: number, cost: number) => void> = [];
@@ -211,14 +227,31 @@ function appendRestockStep(
     submitBtn.disabled = addQty === 0 || currentTotal + addQty > maxCap || cost > active.cash;
     undoBtn.disabled = addedStack.length === 0;
     clearBtn.disabled = addedStack.length === 0;
+    if (submitBtn.disabled) submitBtn.classList.remove('is-kbd-active');
+    if (undoBtn.disabled) undoBtn.classList.remove('is-kbd-active');
+    if (clearBtn.disabled) clearBtn.classList.remove('is-kbd-active');
     for (const update of rowUpdaters) update(addQty, cost);
   };
 
-  const sortedItems = [...def.items].filter((i) => i.tier <= shop.level).sort((a, b) => b.wholesaleCost - a.wholesaleCost);
+  const restockSort = getActiveThemePreferences().restockSort;
+  const sortedItems = [...def.items]
+    .filter((i) => i.tier <= shop.level)
+    .sort((a, b) =>
+      restockSort === 'cheapest' ? a.wholesaleCost - b.wholesaleCost : b.wholesaleCost - a.wholesaleCost
+    );
   sortedItems.forEach((item, idx) => {
     const row = document.createElement('div');
     row.className = 'restock-item-row';
     const unitCost = isFree ? 0 : item.wholesaleCost;
+    const addOne = () => {
+      order[item.id] = (order[item.id] ?? 0) + 1;
+      addedStack.push(item.id);
+      refreshAll();
+    };
+
+    const addItemBtn = document.createElement('button');
+    addItemBtn.type = 'button';
+    addItemBtn.className = 'restock-item-main choice-btn';
     const infoEl = document.createElement('div');
     infoEl.className = 'restock-item-info';
     const nameEl = document.createElement('span');
@@ -228,6 +261,9 @@ function appendRestockStep(
     metaEl.className = 'restock-item-meta';
     setMoneyText(metaEl, `$${unitCost} → $${item.retailPrice} · Shelf: ${shop.stock[item.id] ?? 0}`);
     infoEl.append(nameEl, metaEl);
+    addItemBtn.appendChild(infoEl);
+    decorateChoiceButton(addItemBtn, { hotkey: idx < 9 ? idx + 1 : undefined, nav: true });
+    addItemBtn.addEventListener('click', addOne);
 
     const controlsEl = document.createElement('div');
     controlsEl.className = 'restock-item-controls';
@@ -242,25 +278,21 @@ function appendRestockStep(
       refreshAll();
     });
     minusBtn.type = 'button';
-    const plusBtn = createChoiceButton(
-      '+',
-      () => {
-        order[item.id] = (order[item.id] ?? 0) + 1;
-        addedStack.push(item.id);
-        refreshAll();
-      },
-      { hotkey: idx < 9 ? idx + 1 : undefined }
-    );
+    const plusBtn = makePanelButton('+', addOne);
+    plusBtn.type = 'button';
 
     rowUpdaters.push((addQty, cost) => {
       const q = order[item.id] ?? 0;
+      const cannotAdd = maxCap - currentTotal - addQty <= 0 || (!isFree && cost + item.wholesaleCost > active.cash);
       minusBtn.disabled = q === 0;
-      plusBtn.disabled = maxCap - currentTotal - addQty <= 0 || (!isFree && cost + item.wholesaleCost > active.cash);
+      plusBtn.disabled = cannotAdd;
+      addItemBtn.disabled = cannotAdd;
+      if (addItemBtn.disabled) addItemBtn.classList.remove('is-kbd-active');
       qtyPill.textContent = `+${q}`;
       qtyPill.classList.toggle('has-qty', q > 0);
     });
     controlsEl.append(minusBtn, qtyPill, plusBtn);
-    row.append(infoEl, controlsEl);
+    row.append(addItemBtn, controlsEl);
     itemsWrap.appendChild(row);
   });
 

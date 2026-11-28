@@ -72,7 +72,9 @@ describe('debug tools state transforms', () => {
     expect(seeded.totalMonths).toBe(8);
     expect(seeded.assetHistory).toHaveLength(9);
     expect(getPlayerMatchStats(seeded, 'p_1').stepsTaken).toBeGreaterThan(0);
-    expect(computeMatchAwards(seeded).length).toBeGreaterThanOrEqual(8);
+    const curatedAwards = computeMatchAwards(seeded);
+    expect(curatedAwards.length).toBeGreaterThanOrEqual(3);
+    expect(curatedAwards.length).toBeLessThanOrEqual(6);
     expect(isValidGameState(seeded)).toBe(true);
 
     const winTarget = debugTriggerVictory(seeded, 'target_assets', 'p_2');

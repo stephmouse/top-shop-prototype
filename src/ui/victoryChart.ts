@@ -51,6 +51,42 @@ function niceBounds(minRaw: number, maxRaw: number): { yMin: number; yMax: numbe
   return { yMin, yMax, ticks };
 }
 
+const X_LABEL_CHAR_W = 6.2;
+const X_LABEL_MIN_GAP = 14;
+
+/**
+ * Selects X-axis snapshot indices to render without horizontal label overlap,
+ * always keeping the start and final ticks pinned at opposite ends.
+ */
+export function selectChartXTickIndices(
+  labels: readonly string[],
+  xCoords: readonly number[],
+  padL: number,
+  rightEdge: number
+): number[] {
+  const count = Math.min(labels.length, xCoords.length);
+  if (count <= 0) return [];
+  if (count === 1) return [0];
+
+  const lastIdx = count - 1;
+  const indices = [0];
+  let prevRight = padL + labels[0]!.length * X_LABEL_CHAR_W;
+  const lastLeft = rightEdge - labels[lastIdx]!.length * X_LABEL_CHAR_W;
+  const labelStride = Math.max(1, Math.ceil((count - 1) / 6));
+
+  for (let i = labelStride; i < lastIdx; i += labelStride) {
+    const halfW = (labels[i]!.length * X_LABEL_CHAR_W) / 2;
+    const x = xCoords[i]!;
+    if (x - halfW >= prevRight + X_LABEL_MIN_GAP && x + halfW <= lastLeft - X_LABEL_MIN_GAP) {
+      indices.push(i);
+      prevRight = x + halfW;
+    }
+  }
+
+  indices.push(lastIdx);
+  return indices;
+}
+
 /** Builds an interactive SVG chart showing each player's Total Assets per month. */
 export function createVictoryChart(state: GameState): HTMLElement {
   const wrap = mk('div', 'victory-chart-wrap');
@@ -123,29 +159,41 @@ export function createVictoryChart(state: GameState): HTMLElement {
         class: 'victory-chart-goal',
       })
     );
+    const goalLabelText = `Goal ${formatDollars(state.config.targetAssets)}`;
+    const goalTextY = Math.max(PAD_T + 11, goalY - 5);
+    const goalBgW = Math.round(goalLabelText.length * X_LABEL_CHAR_W + 10);
+    svg.appendChild(
+      svgEl('rect', {
+        x: PAD_L + 4,
+        y: (goalTextY - 10).toFixed(1),
+        width: goalBgW,
+        height: 13,
+        rx: 3,
+        class: 'victory-chart-goal-bg',
+      })
+    );
     const goalTxt = svgEl('text', {
-      x: VIEW_W - PAD_R - 4,
-      y: Math.max(PAD_T + 10, goalY - 4).toFixed(1),
+      x: PAD_L + 9,
+      y: goalTextY.toFixed(1),
       class: 'victory-chart-goal-label',
-      'text-anchor': 'end',
+      'text-anchor': 'start',
     });
-    goalTxt.textContent = `Goal ${formatDollars(state.config.targetAssets)}`;
+    goalTxt.textContent = goalLabelText;
     svg.appendChild(goalTxt);
   }
 
-  // X-axis tick labels (spaced up to ~7 labels)
-  const labelStride = Math.max(1, Math.ceil((snapshots.length - 1) / 6));
-  for (let i = 0; i < snapshots.length; i++) {
+  // X-axis tick labels with pixel-space collision avoidance
+  const xLabels = snapshots.map((snap, i) => formatSnapLabel(snap, i));
+  const xCoords = snapshots.map((_, i) => xAt(i));
+  for (const i of selectChartXTickIndices(xLabels, xCoords, PAD_L, VIEW_W - PAD_R)) {
     const isLast = i === snapshots.length - 1;
-    if (i % labelStride !== 0 && !isLast) continue;
-    if (!isLast && snapshots.length - 1 - i < Math.ceil(labelStride * 0.45)) continue;
     const xLbl = svgEl('text', {
-      x: xAt(i).toFixed(1),
+      x: xCoords[i]!.toFixed(1),
       y: VIEW_H - 10,
       class: 'victory-chart-xlabel',
       'text-anchor': i === 0 ? 'start' : isLast ? 'end' : 'middle',
     });
-    xLbl.textContent = formatSnapLabel(snapshots[i]!, i);
+    xLbl.textContent = xLabels[i]!;
     svg.appendChild(xLbl);
   }
 

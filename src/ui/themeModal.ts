@@ -10,7 +10,7 @@ import {
   getDisplayPlayerColor,
   THEME_PRESETS,
 } from './themeConfig';
-import type { ColorBlindMode, ThemePreferences } from './themeConfig';
+import type { ColorBlindMode, PurchaseSortOrder, ThemePreferences } from './themeConfig';
 
 export interface ThemeModalOptions {
   onThemeChange: () => void;
@@ -108,7 +108,7 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     const activePreset = THEME_PRESETS.find((p) => p.id === prefs.presetId);
 
     const header = mk('div', 'setup-header');
-    header.append(mk('h2', 'setup-title', '🎨 Appearance & Accessibility'), mkBtn('Close (Esc)', close));
+    header.append(mk('h2', 'setup-title', '🎨 Appearance & UI'), mkBtn('Close (Esc)', close));
 
     const body = mk('div', 'lobby-body theme-body');
 
@@ -222,7 +222,39 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     );
 
     cbSec.append(cbGrid, cbDesc, previewStrip, toggleList);
-    body.append(presetSec, customSec, cbSec);
+
+    // 4. Purchase & Restock List Order
+    const sortSec = addLobbySection('Purchase & Restock List Order');
+    const sortGrid = mk('div', 'theme-sort-grid');
+    const addSortRow = (
+      title: string,
+      hint: string,
+      value: PurchaseSortOrder,
+      onPick: (next: PurchaseSortOrder) => void
+    ) => {
+      const row = mk('div', 'theme-sort-row');
+      const info = mk('div', 'theme-sort-info');
+      info.append(mk('strong', 'theme-sort-title', title), mk('span', 'setup-muted', hint));
+      const btns = mk('div', 'setup-count-group');
+      btns.append(
+        mkBtn('Cheapest First', () => onPick('cheapest'), value === 'cheapest' ? 'primary' : ''),
+        mkBtn('Expensive First', () => onPick('expensive'), value === 'expensive' ? 'primary' : '')
+      );
+      row.append(info, btns);
+      sortGrid.appendChild(row);
+    };
+    addSortRow('Rival Shopping', 'Shelf order when buying from a rival', prefs.rivalBuySort, (v) =>
+      commit({ rivalBuySort: v })
+    );
+    addSortRow('Open / Buyout Store', 'Store list when claiming or buying out a lot', prefs.storeOpenSort, (v) =>
+      commit({ storeOpenSort: v })
+    );
+    addSortRow('Restock / Deliver Items', 'Item list order when restocking your stores', prefs.restockSort, (v) =>
+      commit({ restockSort: v })
+    );
+    sortSec.appendChild(sortGrid);
+
+    body.append(presetSec, customSec, cbSec, sortSec);
 
     const footer = mk('div', 'setup-footer');
     footer.append(

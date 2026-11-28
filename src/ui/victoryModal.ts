@@ -13,8 +13,8 @@ import { resolvePlayerAvatar } from './hudView';
 import { addLobbySection, mk, mkBtn } from './lobbyRoomView';
 import { setMoneyText } from './moneyText';
 import type { MoneyTextKind } from './moneyText';
-import { getDisplayPlayerColor } from './themeConfig';
-import { computeMatchAwards } from './victoryAwards';
+import { getDisplayPlayerColor, getReadablePlayerTextColor } from './themeConfig';
+import { computePlayerAwards } from './victoryAwards';
 import { createVictoryChart } from './victoryChart';
 
 export type StatsTabId = 'overview' | 'retail' | 'travel';
@@ -291,7 +291,7 @@ export function createVictoryModal(options: VictoryModalOptions): VictoryModalCo
       'victory-winner-name',
       isTie ? `${formatWinnerNames(winners)} Tie for 1st!` : `${leadWinner.name} Wins!`
     );
-    if (!isTie) winTitle.style.color = leadDisplayColor;
+    if (!isTie) winTitle.style.color = getReadablePlayerTextColor(leadIdx, leadWinner.color);
     const reasonPill = mk('span', 'victory-reason-pill', '');
     setMoneyText(reasonPill, resolveWinHeadline(state), 'asset');
     const assetsLabel = isTie ? 'Tied Final Assets' : 'Final Assets';
@@ -312,41 +312,70 @@ export function createVictoryModal(options: VictoryModalOptions): VictoryModalCo
     chartSec.appendChild(createVictoryChart(state));
     body.appendChild(chartSec);
 
-    const awards = computeMatchAwards(state);
-    if (awards.length > 0) {
+    const playerColumns = computePlayerAwards(state);
+    const awardsByPlayerId = new Map(playerColumns.map((col) => [col.playerId, col.awards]));
+    if (rankedRows.length > 0) {
       const awardsSec = addLobbySection('Match Awards');
-      const grid = mk('div', 'victory-awards-grid');
-      for (const award of awards) {
-        const card = mk('div', 'victory-award-card');
-        card.title = award.subtitle;
-        const top = mk('div', 'victory-award-top');
-        const valSpan = mk('span', 'victory-award-val', '');
-        setMoneyText(valSpan, award.valueLabel);
-        top.append(
-          mk('span', 'victory-award-icon', award.icon),
-          mk('strong', 'victory-award-title', award.title),
-          valSpan
+      const cols = rankedRows.length <= 4 ? Math.max(2, rankedRows.length) : rankedRows.length <= 6 ? 3 : 4;
+      const grid = mk('div', 'victory-player-awards-grid');
+      grid.dataset.cols = String(cols);
+
+      for (const row of rankedRows) {
+        const { player } = row;
+        const displayColor = getDisplayPlayerColor(row.playerIdx, player.color);
+        const textColor = getReadablePlayerTextColor(row.playerIdx, player.color);
+        const isWinner = winnerIdSet.has(player.id);
+        const col = mk(
+          'div',
+          `victory-player-award-col${isWinner ? ' is-winner-col' : player.isBankrupt ? ' is-bankrupt-col' : ''}`
         );
-        const winnersLine = mk('div', 'victory-award-winners');
-        award.winnerIds.forEach((id, idx) => {
-          const pIdx = state.players.findIndex((pl) => pl.id === id);
-          const p = pIdx >= 0 ? state.players[pIdx] : undefined;
-          if (!p) return;
-          if (idx > 0) winnersLine.appendChild(mk('span', 'victory-award-sep', ', '));
-          const span = mk('span', 'victory-award-player', p.name);
-          span.style.color = getDisplayPlayerColor(pIdx, p.color);
-          winnersLine.appendChild(span);
-        });
-        card.append(top, winnersLine, mk('div', 'victory-award-sub', award.subtitle));
-        grid.appendChild(card);
+        col.style.setProperty('--col-player-color', displayColor);
+
+        const head = mk('div', 'victory-player-award-head');
+        const rankLabel = isWinner ? (winnerIdSet.size > 1 ? 'TIE #1' : 'WIN') : player.isBankrupt ? 'OUT' : `#${row.rank}`;
+        const rankPill = mk(
+          'span',
+          `victory-col-rank${isWinner ? ' is-win' : player.isBankrupt ? ' is-out' : ''}`,
+          rankLabel
+        );
+
+        const avatarWrap = mk('div', 'victory-award-avatar');
+        avatarWrap.style.borderColor = displayColor;
+        avatarWrap.appendChild(
+          createAvatarElement(resolvePlayerAvatar(state, row.playerIdx, online.roster, online.customAvatars), displayColor)
+        );
+
+        const nameEl = mk('div', 'victory-award-player-name', player.name);
+        nameEl.style.color = textColor;
+        head.append(rankPill, avatarWrap, nameEl);
+
+        const awardsList = mk('div', 'victory-player-award-list');
+        for (const award of awardsByPlayerId.get(player.id) ?? []) {
+          const card = mk('div', `victory-award-card${award.isFallback ? ' is-fallback' : ''}`);
+          card.title = award.subtitle;
+          const top = mk('div', 'victory-award-top');
+          const valSpan = mk('span', `victory-award-val${award.isFallback ? ' is-fallback' : ''}`, '');
+          setMoneyText(valSpan, award.isTied ? `Tied · ${award.valueLabel}` : award.valueLabel);
+          top.append(
+            mk('span', 'victory-award-icon', award.icon),
+            mk('strong', 'victory-award-title', award.title),
+            valSpan
+          );
+          card.append(top, mk('div', 'victory-award-sub', award.subtitle));
+          awardsList.appendChild(card);
+        }
+
+        col.append(head, awardsList);
+        grid.appendChild(col);
       }
+
       awardsSec.appendChild(grid);
       body.appendChild(awardsSec);
     }
 
     const statsSec = addLobbySection('Final Standings & Match Stats');
     const tabBar = mk('div', 'victory-tabs');
-    const tableHost = mk('div', '');
+    const tableHost = mk('div', 'victory-table-host');
 
     const tabs: Array<[StatsTabId, string]> = [
       ['overview', 'Overview'],
@@ -356,7 +385,9 @@ export function createVictoryModal(options: VictoryModalOptions): VictoryModalCo
 
     const renderTabBody = () => {
       for (const btn of Array.from(tabBar.querySelectorAll<HTMLButtonElement>('button'))) {
-        btn.classList.toggle('primary', btn.dataset.tab === activeTab);
+        const isActive = btn.dataset.tab === activeTab;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-pressed', String(isActive));
       }
       tableHost.innerHTML = '';
       tableHost.appendChild(buildStatsTable(state, rankedRows, activeTab, online));

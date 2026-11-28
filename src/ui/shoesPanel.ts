@@ -99,8 +99,6 @@ export function renderShoesChoicePanel(
   const headerControls: HTMLElement[] = [
     createChoiceButton('Keep Current Shoes', () => dispatch({ type: 'RESOLVE_SHOES', mode: 'keep' }), {
       skip: true,
-      primary: !hasEquipped,
-      confirm: !hasEquipped,
     }),
   ];
   if (hasEquipped) {

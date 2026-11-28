@@ -80,7 +80,7 @@ export function createChoiceButton(
   setMoneyText(labelEl, label);
   btn.appendChild(labelEl);
 
-  decorateChoiceButton(btn, options);
+  decorateChoiceButton(btn, { nav: true, ...options });
   btn.addEventListener('click', onClick);
   return btn;
 }

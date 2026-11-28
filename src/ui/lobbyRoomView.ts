@@ -54,9 +54,37 @@ function mkDot(color: string): HTMLElement {
 
 async function copyText(text: string): Promise<boolean> {
   try {
-    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
+    if (typeof window !== 'undefined' && window.isSecureContext !== false && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* Fall back to textarea selection copy */ }
+  try {
+    if (typeof document === 'undefined') return false;
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+    document.body.appendChild(area);
+    const prevFocus = document.activeElement as HTMLElement | null;
+    try {
+      area.focus();
+      area.select();
+      area.setSelectionRange(0, text.length);
+      return document.execCommand('copy');
+    } finally {
+      area.remove();
+      prevFocus?.focus?.({ preventScroll: true });
+    }
   } catch { /* Clipboard unavailable */ }
   return false;
+}
+
+function flashCopiedButton(btn: HTMLButtonElement, baseLabel: string): void {
+  btn.textContent = 'Copied!';
+  window.setTimeout(() => {
+    if (btn.isConnected) btn.textContent = baseLabel;
+  }, 1500);
 }
 
 export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomViewContext): void {
@@ -86,21 +114,25 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
     typeof window !== 'undefined' && window.location ? window.location.origin + window.location.pathname : '/';
   const inviteUrl = `${origin}?room=${roster.roomCode}`;
   const shareRow = mk('div', 'setup-btn-row');
+  const copyCodeBtn = mkBtn('Copy Room Code', () => {
+    void copyText(roster.roomCode).then((ok) => {
+      if (ok) flashCopiedButton(copyCodeBtn, 'Copy Room Code');
+      showStatus(ok ? `Copied code ${roster.roomCode}!` : `Copy blocked by browser — room code: ${roster.roomCode}`, !ok);
+    });
+  });
+  const copyLinkBtn = mkBtn(
+    'Copy Invite Link',
+    () => {
+      void copyText(inviteUrl).then((ok) => {
+        if (ok) flashCopiedButton(copyLinkBtn, 'Copy Invite Link');
+        showStatus(ok ? 'Invite link copied!' : `Copy blocked by browser — share link: ${inviteUrl}`, !ok);
+      });
+    },
+    'primary'
+  );
   shareRow.append(
-    mkBtn('Copy Room Code', () => {
-      void copyText(roster.roomCode).then((ok) =>
-        showStatus(ok ? `Copied code ${roster.roomCode}!` : `Room code: ${roster.roomCode}`)
-      );
-    }),
-    mkBtn(
-      'Copy Invite Link',
-      () => {
-        void copyText(inviteUrl).then((ok) =>
-          showStatus(ok ? 'Invite link copied!' : `Share link: ${inviteUrl}`)
-        );
-      },
-      'primary'
-    ),
+    copyCodeBtn,
+    copyLinkBtn,
     mkBtn('Open Guest Tab', () => window.open(inviteUrl, '_blank', 'noopener,noreferrer'))
   );
   if (role === 'host' && ctx.onOpenMatchSetup) {

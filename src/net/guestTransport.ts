@@ -141,7 +141,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
     }
 
     active = true;
-    clientToken = getOrCreateGuestToken(code, nextProfile.name);
+    clientToken = getOrCreateGuestToken(code);
     roomCode = code;
     profile = { ...nextProfile };
 

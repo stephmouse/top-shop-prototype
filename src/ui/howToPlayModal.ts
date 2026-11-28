@@ -27,8 +27,7 @@ const RULE_SECTIONS: readonly RuleSection[] = [
       ['Pencil Die (1–8 & E):', 'Click/tap the 3D pencil, press Space, or press Q (Quick Roll) to walk 1–8 steps, or roll E to draw 1 of 3 face-down Event Cards.'],
       ['Rounds vs. Turns:', 'A Turn is one player’s move; a Round is one full cycle around the table (1 calendar month). Timed effects (like 2× Prices or Closed Stores) last N full rounds and expire right after the triggering player finishes their turn N rounds later—so a badge like 4 rd stays at 4 rd across everyone’s turn until that round finishes.'],
       ['Direction Locking:', 'Once you pick a direction (←/→ or escalator ↑/↓), you keep traveling that way until you pass/land on the Bank, stop at an Elevator, or draw a direction-unlocking Event.'],
-      ['Movement Controls:', 'Use the bottom direction buttons, click dashed LAND tiles on the board to auto-walk, or press Arrow / WASD keys (opposite direction steps Back, Esc resets your move).'],
-      ['Menus & Store Inspector:', 'Use 1–9 or Arrow keys + Enter in menus, 0/S to Skip or Earn +1 Bank Point, -/Z & C in Restock, U for Bank Usable Only, and click any owned store tile to open the Store Inspector.'],
+      ['Moving & Controls:', 'Walk step-by-step with Arrow / WASD keys or click any highlighted LAND tile to auto-walk. See Section 6 below for the complete keyboard, mouse, and board controls reference.'],
     ],
   },
   {
@@ -54,6 +53,65 @@ const RULE_SECTIONS: readonly RuleSection[] = [
       ['Payday:', 'Passing the Bank pays a salary based on your net worth and steps walked; landing directly on the Bank pays a 1.5× bonus.'],
       ['Point Exchange:', 'On any Bank visit, you may redeem 1 reward using your Shopping Points.'],
       ['Negative Cash & Bankruptcy:', 'Ending a turn below $0 forces selling your stores at 75% asset value until back at $0+. With no stores left, you go Bankrupt.'],
+    ],
+  },
+];
+
+interface ControlShortcutRow {
+  keys: string[];
+  action: string;
+}
+
+interface ControlGroup {
+  title: string;
+  rows: readonly ControlShortcutRow[];
+}
+
+const CONTROL_GROUPS: readonly ControlGroup[] = [
+  {
+    title: 'Pencil Die & Events',
+    rows: [
+      { keys: ['Space', 'Enter', 'Click Pencil'], action: 'Start spinning the 3D Pencil, skill-stop it, or continue/confirm the revealed Event card.' },
+      { keys: ['Q'], action: 'Quick Roll — immediately resolves the roll without waiting for the spin animation.' },
+      { keys: ['1–3'], action: 'Draw a face-down Event card from the 3-card spread.' },
+    ],
+  },
+  {
+    title: 'Movement, Escalators & Undo',
+    rows: [
+      { keys: ['← / →', 'A / D'], action: 'Choose Left or Right, or tap/hold to walk forward; hold pauses safely at escalator direction flips.' },
+      { keys: ['↑ / ↓', 'W / S'], action: 'Pick Up or Down when paused on a two-way (X) escalator fork.' },
+      { keys: ['Space', 'Enter'], action: 'Advance 1 step forward along your current locked direction.' },
+      { keys: ['Opposite Dir'], action: 'Tap or hold the opposite horizontal key (e.g., ← while facing →) to step back (Undo 1 Step).' },
+      { keys: ['Esc', 'Backspace'], action: 'Reset your entire move back to the start of the roll (until passing Bank or committing an action).' },
+      { keys: ['Click LAND'], action: 'Hover any highlighted LAND tile to preview its path, then click to auto-walk there.' },
+    ],
+  },
+  {
+    title: 'Menus, Store Picks & Bank',
+    rows: [
+      { keys: ['1–9'], action: 'Select the matching numbered option; two-step picks (open/buyout/sell) confirm on 2nd press or Space / Enter.' },
+      { keys: ['↑ / ↓ / ← / →', 'Space', 'Enter'], action: 'Cycle through menu options as well as Exit / Skip / Back / Confirm buttons, and press Space or Enter to select.' },
+      { keys: ['0', 'S'], action: 'Skip store open/prompt, Keep Current Shoes, or Earn +1 pt & Leave Bank.' },
+      { keys: ['U'], action: 'Toggle "Usable Only" filter inside the Bank Point Exchange.' },
+      { keys: ['Esc'], action: 'Go Back in multi-step pickers, close color popovers first, or dismiss open modals.' },
+    ],
+  },
+  {
+    title: 'Restocking (Deliver Items)',
+    rows: [
+      { keys: ['1–6', 'Click Row'], action: 'Add +1 of that item to your delivery order (mouse − / + steppers also on the right).' },
+      { keys: ['- / Z'], action: 'Undo the last item added to your delivery order.' },
+      { keys: ['C'], action: 'Clear the entire pending delivery order.' },
+      { keys: ['Space', 'Enter'], action: 'Confirm & deliver all queued items.' },
+    ],
+  },
+  {
+    title: 'Board & Interface Tips',
+    rows: [
+      { keys: ['Click Store'], action: 'Inspect any owned store’s inventory/prices anytime, or click highlighted board tiles during Deliver/Bank/Event/Sell picks.' },
+      { keys: ['Hover Store'], action: 'Scrolls long store names horizontally and cross-highlights matching map tiles and menu buttons.' },
+      { keys: ['Appearance & UI'], action: 'Customize themes, color-blind palettes, owner badges, and per-menu Cheapest/Expensive-First sort orders.' },
     ],
   },
 ];
@@ -84,6 +142,28 @@ export function createHowToPlayModal(): HowToPlayModalController {
     sec.appendChild(list);
     body.appendChild(sec);
   }
+
+  const kbdSec = addLobbySection('6. Controls (Keyboard, Mouse & Board)');
+  const kbdGroups = mk('div', 'howto-kbd-groups');
+  for (const group of CONTROL_GROUPS) {
+    const groupEl = mk('div', 'howto-kbd-group');
+    groupEl.appendChild(mk('div', 'howto-kbd-group-title', group.title));
+    const kbdGrid = mk('div', 'howto-kbd-grid');
+    for (const row of group.rows) {
+      const item = mk('div', 'howto-kbd-row');
+      const keysWrap = mk('div', 'howto-kbd-keys');
+      for (const k of row.keys) {
+        const cap = mk('span', k.length > 2 ? 'choice-keycap choice-keycap--wide howto-kbd-cap' : 'choice-keycap howto-kbd-cap', k);
+        keysWrap.appendChild(cap);
+      }
+      item.append(keysWrap, mk('span', 'howto-kbd-desc', row.action));
+      kbdGrid.appendChild(item);
+    }
+    groupEl.appendChild(kbdGrid);
+    kbdGroups.appendChild(groupEl);
+  }
+  kbdSec.appendChild(kbdGroups);
+  body.appendChild(kbdSec);
 
   const footer = mk('div', 'setup-footer');
   footer.append(mk('span', 'setup-muted', 'Original PS1 ruleset with 2–8 players (PS1 classic 2–6P) & online P2P.'), mkBtn('Back', close, 'primary'));
