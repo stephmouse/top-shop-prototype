@@ -1,6 +1,6 @@
 # Top Shop Prototype
 
-**[▶ Play Live in Your Browser](https://stephmouse.github.io/top-shop-prototype/)** · **[📦 Releases & Version History](https://github.com/stephmouse/top-shop-prototype/releases)** · **[🗺️ Roadmap](ROADMAP.md)**
+**[▶ Play Live in Your Browser](https://stephmouse.github.io/top-shop-prototype/)** · **[📦 Releases & Version History](https://github.com/stephmouse/top-shop-prototype/releases)** · **[🗺️ Roadmap](ROADMAP.md)** · **[🏗️ Architecture](ARCHITECTURE.md)**
 
 An unofficial, browser-based TypeScript & Vite fan recreation of the PlayStation board and store-management game ***Board Game: Top Shop*** (originally released in Japan as ***Tenant Wars***, US release `SLUS-013.33`).
 
@@ -86,6 +86,8 @@ npm run preview    # Preview the production bundle locally
 > **Windows PowerShell tip:** Use `npm.cmd` (e.g., `npm.cmd run build`) if script execution policy blocks `npm.ps1`.
 
 ### Architecture & Code Guidelines
+See [ARCHITECTURE.md](ARCHITECTURE.md) for a guided codebase tour, turn-lifecycle trace, and contributor cookbook.
+
 - **`src/config/`** — Pure static data catalogs (44 stores, 264 items, 11 area pools, 55 events, 53 bank rewards, 10 stage maps, avatar specs, walk sound metadata).
 - **`src/engine/`** — Pure, deterministic, **DOM-free** state machine (`applyAction(state, action)`). Must contain zero `window`/`document`/DOM references so state stays portable across PeerJS hosts or dedicated servers.
 - **`src/net/`** — Host-authoritative PeerJS WebRTC transport, message/action validation, reconnect backoff, and session-scoped `AVATAR_SYNC`.
