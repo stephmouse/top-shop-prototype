@@ -54,6 +54,7 @@
 - **Weighted Event Points (Playtest #2 #14):** Award more Shopping Points for negative Event cards than positive ones (PS1 default awards uniform `1–3` pts on all non-Miss events).
 - **Selective / Non-Blind Events (Playtest #2 #7, #32 — low-priority "big maybe"):** Opt-in house rule to either preview all 3 drawn Event cards before choosing or spend Shopping Points to swap/re-draw an Event card.
 - **"Modern" Rebalance Mode:** Opt-in curated balance pass kept strictly separate from the authentic PS1 default, bundling economy/Bank reward cost adjustments discovered across playtesting. Watch-list candidates so far: **Deliver to store free (`14` pts)** — can generate `$2,600–$6,100+` in instant safe assets on an empty L3/L4 flagship store (consider raising its point cost to ~`20–24` pts or capping free delivery slots/wholesale budget) alongside neighboring high-swing Bank rewards.
+- **Alternate Victory Conditions *(Big Maybe)*:** Opt-in Civilization-style alternate win conditions selectable in Match Setup alongside Target Assets, Bankruptcy, and 99-Point Bank Claim — e.g., **Chain / Flagship Victory** (*first player to build a Level 4 store chain* or *first player to grow their Signature Store to Level 4*) plus other potential milestone win paths (total stores owned, cumulative sales revenue, etc.). Would likely require mode-specific balance rules or disabling/tweaking instant-upgrade/steal Bank rewards for fairness.
 
 ## Future Networking Milestone — TURN Relay, NAT Traversal & IP Privacy (Phase 3B)
 
