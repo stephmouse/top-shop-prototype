@@ -220,6 +220,7 @@ modals = createAppModals({
   getSetup: () => currentSetup,
   initialShowRoutes: INITIAL_SHOW_ROUTES,
   initialAutoStep: autoStepEnabled,
+  zoomControlsEl: renderer.zoomControlsEl,
   onToggleRoutes: (show) => renderer.setShowRoutes(show),
   onToggleAutoStep: (enabled) => {
     autoStepEnabled = enabled;

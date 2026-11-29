@@ -18,6 +18,7 @@ import type { AvatarAccessory, AvatarEyeStyle, AvatarHair, AvatarMarking, Avatar
 import { WALK_SOUND_CHOICE_LABELS, WALK_SOUND_CHOICES } from '../config/walkSounds';
 import type { WalkSoundChoice } from '../config/walkSounds';
 import { createAvatarElement } from './avatarSvg';
+import { setLabelWithKbd } from './choiceUi';
 import { createColorPicker } from './colorPicker';
 import { createImageCropper } from './imageCropper';
 
@@ -101,7 +102,8 @@ export function createAvatarModal(options?: AvatarModalOptions): AvatarModalCont
   backdrop.appendChild(modal);
 
   const titleEl = mk('h2', 'setup-title', 'Customize Animal Standee');
-  const closeTop = Object.assign(mk('button', '', 'Cancel (Esc)'), { type: 'button' as const });
+  const closeTop = Object.assign(mk('button', ''), { type: 'button' as const });
+  setLabelWithKbd(closeTop, 'Cancel', ' (Esc)');
   const header = mk('div', 'setup-header');
   header.append(titleEl, closeTop);
 

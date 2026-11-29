@@ -13,7 +13,7 @@ import { computeResultingChainLevel, getAllowedStoreTypeIds, getSignatureOpenEli
 import { formatTimedWindowEndpoint } from '../engine/timedEffects';
 import type { GameState, ItemDef } from '../engine/types';
 import { getLiquidateConfirmShopId, handleLiquidatePickClick } from './boardPickState';
-import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow } from './choiceUi';
+import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow, setLabelWithKbd } from './choiceUi';
 import { formatShopLocation, renderDeliverPanel } from './deliverPanel';
 import type { DispatchFn } from './deliverPanel';
 import { setMoneyText } from './moneyText';
@@ -219,7 +219,11 @@ export function renderBuyRivalPanel(
       } else {
         delete btn.dataset.choiceConfirm;
       }
-      statusEl.textContent = picked ? 'Confirm Buy? (Space / Enter)' : 'Click to select';
+      if (picked) {
+        setLabelWithKbd(statusEl, 'Confirm Buy?', ' (Space / Enter)');
+      } else {
+        statusEl.textContent = 'Tap to select';
+      }
     }
     const stepText =
       boughtCount === 0

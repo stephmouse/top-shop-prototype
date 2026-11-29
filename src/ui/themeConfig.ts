@@ -12,6 +12,7 @@ export interface ThemePreferences {
   colorBlindMode: ColorBlindMode;
   showOwnerBadges: boolean;
   colorCodeCash: boolean;
+  showKeybindHints: boolean;
   rivalBuySort: PurchaseSortOrder;
   storeOpenSort: PurchaseSortOrder;
   restockSort: PurchaseSortOrder;
@@ -97,10 +98,21 @@ export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
   colorBlindMode: 'off',
   showOwnerBadges: false,
   colorCodeCash: true,
+  showKeybindHints: true,
   rivalBuySort: 'cheapest',
   storeOpenSort: 'expensive',
   restockSort: 'expensive',
 };
+
+/** Defaults keyboard shortcut hints off on phones/touch viewports and on for desktop pointers. */
+export function getDefaultShowKeybindHints(
+  viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1024,
+  coarsePointer = typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+): boolean {
+  return viewportWidth >= 768 && !coarsePointer;
+}
 
 function parseHex(hex: string): [number, number, number] {
   const clean = HEX_RE.test(hex.trim()) ? hex.trim().slice(1) : '1b2230';
@@ -152,7 +164,9 @@ function ensureReadableInk(fgHex: string, bgHex: string, targetContrast = 4.8): 
 }
 
 export function sanitizeThemePreferences(raw: unknown): ThemePreferences {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_THEME_PREFERENCES };
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_THEME_PREFERENCES, showKeybindHints: getDefaultShowKeybindHints() };
+  }
   const rec = raw as Record<string, unknown>;
   const validPreset =
     rec.presetId === 'custom' || THEME_PRESETS.some((p) => p.id === rec.presetId)
@@ -174,6 +188,8 @@ export function sanitizeThemePreferences(raw: unknown): ThemePreferences {
     colorBlindMode: validCb,
     showOwnerBadges: typeof rec.showOwnerBadges === 'boolean' ? rec.showOwnerBadges : validCb !== 'off',
     colorCodeCash: typeof rec.colorCodeCash === 'boolean' ? rec.colorCodeCash : true,
+    showKeybindHints:
+      typeof rec.showKeybindHints === 'boolean' ? rec.showKeybindHints : getDefaultShowKeybindHints(),
     rivalBuySort: cleanSort(rec.rivalBuySort, DEFAULT_THEME_PREFERENCES.rivalBuySort),
     storeOpenSort: cleanSort(rec.storeOpenSort, DEFAULT_THEME_PREFERENCES.storeOpenSort),
     restockSort: cleanSort(rec.restockSort, DEFAULT_THEME_PREFERENCES.restockSort),
@@ -422,9 +438,11 @@ let activePrefs: ThemePreferences = { ...DEFAULT_THEME_PREFERENCES };
 export function loadThemePreferences(): ThemePreferences {
   try {
     const raw = typeof window !== 'undefined' ? window.localStorage?.getItem(THEME_STORAGE_KEY) : null;
-    activePrefs = raw ? sanitizeThemePreferences(JSON.parse(raw)) : { ...DEFAULT_THEME_PREFERENCES };
+    activePrefs = raw
+      ? sanitizeThemePreferences(JSON.parse(raw))
+      : { ...DEFAULT_THEME_PREFERENCES, showKeybindHints: getDefaultShowKeybindHints() };
   } catch {
-    activePrefs = { ...DEFAULT_THEME_PREFERENCES };
+    activePrefs = { ...DEFAULT_THEME_PREFERENCES, showKeybindHints: getDefaultShowKeybindHints() };
   }
   return { ...activePrefs };
 }
@@ -457,6 +475,7 @@ export function applyThemePreferences(prefs: ThemePreferences, persist = false):
     root.dataset.cbMode = clean.colorBlindMode;
     root.dataset.ownerBadges = clean.showOwnerBadges ? 'true' : 'false';
     root.dataset.cashColors = clean.colorCodeCash ? 'true' : 'false';
+    root.dataset.keybinds = clean.showKeybindHints ? 'true' : 'false';
   }
   return clean;
 }

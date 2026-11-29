@@ -1,6 +1,4 @@
 import { MAX_PLAYERS, PLAYER_COLORS } from '../config/balance';
-import { getStageDef } from '../config/maps';
-import type { StageId } from '../config/maps';
 import type { GameAction } from '../engine/actions';
 import type { GameState } from '../engine/types';
 import type { ConnectedPeerInfo } from '../net/protocol';
@@ -41,6 +39,7 @@ export interface AppModalsOptions {
   getSetup: () => MatchSetupData;
   initialShowRoutes: boolean;
   initialAutoStep: boolean;
+  zoomControlsEl?: HTMLElement;
   onToggleRoutes: (show: boolean) => void;
   onToggleAutoStep: (enabled: boolean) => void;
   onStartMatch: (setup: MatchSetupData) => void;
@@ -209,23 +208,10 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     initialShowRoutes: options.initialShowRoutes,
     initialAutoStep: options.initialAutoStep,
     initialSoundEnabled: !soundFx.isMuted(),
-    initialStageId: options.getState().mapId as StageId,
+    zoomControlsEl: options.zoomControlsEl,
     onToggleRoutes: options.onToggleRoutes,
     onToggleAutoStep: options.onToggleAutoStep,
     onToggleSound: (enabled) => soundFx.setMuted(!enabled),
-    onSelectStage: (stageId) => {
-      const setup = options.getSetup();
-      const stg = getStageDef(stageId);
-      options.onStartMatch({
-        ...setup,
-        stageId,
-        config: {
-          ...setup.config,
-          startingCash: stg.recommendedStartingCash,
-          targetAssets: stg.recommendedTargetAssets,
-        },
-      });
-    },
     onOpenHome: () => {
       setupModal.close();
       lobbyModal.close();
@@ -258,7 +244,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     const role = netSession.getRole();
     if (role === 'guest' && debugDrawer.isOpen()) debugDrawer.close();
     const roster = netSession.getRoster();
-    topbar.sync(options.getState().mapId as StageId, hasSave, {
+    topbar.sync(hasSave, {
       role,
       roomCode: netSession.getRoomCode(),
       peerCount: roster?.peers.filter((p) => p.connected).length ?? 0,
@@ -270,6 +256,51 @@ export function createAppModals(options: AppModalsOptions): AppModals {
   };
 
   setupModal.el.addEventListener('click', () => syncTopbar());
+
+  const isAnyModalOpen = (): boolean =>
+    avatarModal.isOpen() ||
+    signatureStoreModal.isOpen() ||
+    howToPlayModal.isOpen() ||
+    storeInspectorModal.isOpen() ||
+    victoryModal.isOpen() ||
+    themeModal.isOpen() ||
+    homeModal.isOpen() ||
+    setupModal.isOpen() ||
+    lobbyModal.isOpen();
+
+  // Prevent mobile browsers from rubber-banding or drag-scrolling the underlying page through a backdrop or non-scrollable modal.
+  if (typeof document !== 'undefined') {
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!isAnyModalOpen()) return;
+        const target =
+          e.target instanceof Element
+            ? e.target
+            : e.target instanceof Node
+              ? e.target.parentElement
+              : null;
+        if (!target) return;
+        if (target.closest('input, textarea, select, .cropper-viewport, .color-picker-sv, .color-picker-hue')) {
+          return;
+        }
+        let cur: Element | null = target;
+        while (cur && cur !== document.body && cur !== document.documentElement && !cur.matches('.setup-backdrop')) {
+          const style = window.getComputedStyle(cur);
+          const canScrollY =
+            (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+            cur.scrollHeight > cur.clientHeight + 1;
+          const canScrollX =
+            (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+            cur.scrollWidth > cur.clientWidth + 1;
+          if (canScrollY || canScrollX) return;
+          cur = cur.parentElement;
+        }
+        e.preventDefault();
+      },
+      { passive: false },
+    );
+  }
 
   return {
     topbar,
@@ -286,16 +317,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     openSetup,
     openLobby,
     syncTopbar,
-    isAnyModalOpen: () =>
-      avatarModal.isOpen() ||
-      signatureStoreModal.isOpen() ||
-      howToPlayModal.isOpen() ||
-      storeInspectorModal.isOpen() ||
-      victoryModal.isOpen() ||
-      themeModal.isOpen() ||
-      homeModal.isOpen() ||
-      setupModal.isOpen() ||
-      lobbyModal.isOpen(),
+    isAnyModalOpen,
     closeTopModal: () => {
       if (avatarModal.isOpen()) return avatarModal.close();
       if (signatureStoreModal.isOpen()) return signatureStoreModal.close();

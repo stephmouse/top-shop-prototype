@@ -4,6 +4,7 @@ import type { GameState, Shop } from '../engine/types';
 
 export const STEP_DURATION_MS = 200;
 export const ESCALATOR_DWELL_MS = 260;
+export const ELEVATOR_SAME_FLOOR_DURATION_MS = 460;
 
 export function getMoveDurationMs(kind: 'step' | 'escalator' | 'elevator', floorDelta: number): number {
   if (kind === 'escalator') return floorDelta >= 2 ? 540 : 440;
@@ -20,6 +21,7 @@ export type VisualEvent =
       kind: 'step' | 'escalator' | 'elevator';
       floorDelta?: number;
       verticalSign?: -1 | 0 | 1;
+      sameFloor?: boolean;
       durationMs?: number;
       chirp?: boolean;
       walkSound?: WalkSoundStyle;
@@ -99,6 +101,21 @@ export function diffGameStates(prev: GameState | null, next: GameState): VisualE
         ...(npSounds.length > 0
           ? { chirp: true, walkSound: npSounds[0], walkSounds: npSounds }
           : {}),
+      });
+    } else if (
+      prev.phase === 'ELEVATOR_PROMPT' &&
+      (next.matchStats?.[np.id]?.elevatorsRidden ?? 0) > (prev.matchStats?.[pp.id]?.elevatorsRidden ?? 0)
+    ) {
+      events.push({
+        type: 'player_moved',
+        playerId: np.id,
+        fromTileId: pp.tileId,
+        toTileId: np.tileId,
+        kind: 'elevator',
+        floorDelta: 0,
+        verticalSign: 0,
+        sameFloor: true,
+        durationMs: ELEVATOR_SAME_FLOOR_DURATION_MS,
       });
     }
 

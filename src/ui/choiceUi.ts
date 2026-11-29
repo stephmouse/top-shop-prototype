@@ -85,6 +85,20 @@ export function createChoiceButton(
   return btn;
 }
 
+/** Creates an inline keyboard shortcut hint span that hides when keybind hints are disabled. */
+export function makeKbdHint(text: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = 'kbd-hint';
+  span.textContent = text;
+  return span;
+}
+
+/** Sets an element's visible label plus a toggleable trailing keyboard shortcut hint. */
+export function setLabelWithKbd(el: HTMLElement, label: string, kbdText: string): void {
+  el.textContent = '';
+  el.append(document.createTextNode(label), makeKbdHint(kbdText));
+}
+
 /** Creates a consistent top header bar for Back / Skip / Cancel controls and an optional prompt. */
 export function makeChoiceHeaderRow(
   controls: HTMLElement[],

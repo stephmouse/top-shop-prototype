@@ -110,6 +110,7 @@ const CONTROL_GROUPS: readonly ControlGroup[] = [
     title: 'Board & Interface Tips',
     rows: [
       { keys: ['Click Store'], action: 'Inspect any owned store’s inventory/prices anytime, or click highlighted board tiles during Deliver/Bank/Event/Sell picks.' },
+      { keys: ['Map Zoom'], action: 'Use − / 100% / + / Fit / 🎯 in the top bar (or Ctrl+Scroll / 2-finger pinch), and click-drag to pan zoomed stages cleanly.' },
       { keys: ['Hover Store'], action: 'Scrolls long store names horizontally and cross-highlights matching map tiles and menu buttons.' },
       { keys: ['Appearance & UI'], action: 'Customize themes, color-blind palettes, owner badges, and per-menu Cheapest/Expensive-First sort orders.' },
     ],

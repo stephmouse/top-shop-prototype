@@ -6,6 +6,7 @@ import type { MultiplayerSession } from '../net/session';
 import { resolvePlayerSignatures } from '../net/signatureSync';
 import { renderActionPanel } from './actionPanel';
 import { getBoardTileElement, renderBoard, renderPlayersHud, renderTokensOverlay } from './boardView';
+import { createBoardZoomController } from './boardZoom';
 import { buildBoardShopPick } from './boardPickState';
 import { syncBoardHoverHighlight } from './choiceUi';
 import { createFxOverlay } from './fxOverlay';
@@ -17,11 +18,13 @@ import { resetPlayersHudCache, stageCashbackHud } from './playerCardView';
 import { renderRouteOverlay } from './routeOverlay';
 import type { SoundFxController } from './soundFx';
 import { diffGameStates } from './stateDiff';
+import type { VisualEvent } from './stateDiff';
 import { getDisplayPlayerColor } from './themeConfig';
 import { createTurnCueTracker } from './turnCue';
 import { resolveWinReason } from './victoryModal';
 
 const LANDING_LOCK_MS = 380;
+const ELEVATOR_CAMERA_SETTLE_MS = 750;
 
 export interface GameRendererOptions {
   getState: () => GameState;
@@ -43,6 +46,7 @@ export interface GameRenderer {
   shell: HTMLElement;
   hudEl: HTMLElement;
   boardStageEl: HTMLElement;
+  zoomControlsEl: HTMLElement;
   bottomGrid: HTMLElement;
   actionBox: HTMLElement;
   isLandingLocked: () => boolean;
@@ -74,7 +78,53 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
   let landingLockTimer: number | null = null;
 
   const shell = mk('div', 'app-shell');
-  const hudEl = mk('section', 'hud-row');
+  const HUD_COMPACT_STORAGE_KEY = 'top_shop_hud_compact_v1';
+  const readInitialCompactHud = (): boolean => {
+    try {
+      const saved = window.localStorage.getItem(HUD_COMPACT_STORAGE_KEY);
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      // Ignore storage failures in private browsing or restricted contexts.
+    }
+    return window.innerWidth < 768;
+  };
+  let compactHud = readInitialCompactHud();
+
+  const hudEl = mk('section', 'hud-strip');
+  const hudCardsEl = mk('div', 'hud-row');
+  const hudToggleBtn = document.createElement('button');
+  hudToggleBtn.type = 'button';
+  hudToggleBtn.className = 'hud-compact-toggle';
+  const hudToggleIconEl = mk('span', 'hud-compact-toggle-icon');
+  const hudToggleLabelEl = mk('span', 'hud-compact-toggle-label');
+  hudToggleBtn.append(hudToggleIconEl, hudToggleLabelEl);
+  hudEl.append(hudCardsEl, hudToggleBtn);
+
+  const syncHudCompactUi = (): void => {
+    hudEl.classList.toggle('is-compact', compactHud);
+    hudToggleIconEl.textContent = compactHud ? '▾' : '▴';
+    hudToggleLabelEl.textContent = compactHud ? 'Full' : 'Compact';
+    const label = compactHud ? 'Expand player strip to full cards' : 'Compact player strip into one row';
+    hudToggleBtn.title = label;
+    hudToggleBtn.setAttribute('aria-label', label);
+    hudToggleBtn.setAttribute('aria-expanded', compactHud ? 'false' : 'true');
+  };
+
+  const scrollCompactHudToActive = (behavior: ScrollBehavior = 'smooth'): void => {
+    if (!compactHud) return;
+    const activeCard = hudCardsEl.querySelector('.player-card.is-active') as HTMLElement | null;
+    if (!activeCard) return;
+    const maxScroll = Math.max(0, hudCardsEl.scrollWidth - hudCardsEl.clientWidth);
+    const targetLeft = Math.max(
+      0,
+      Math.min(maxScroll, activeCard.offsetLeft - (hudCardsEl.clientWidth - activeCard.offsetWidth) / 2),
+    );
+    hudCardsEl.scrollTo({ left: targetLeft, behavior });
+  };
+
+  syncHudCompactUi();
+
   const boardStageEl = mk('section', 'board-stage');
   const boardEl = mk('div', 'board-grid');
   const tokensLayerEl = mk('div', 'tokens-layer');
@@ -83,7 +133,37 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
 
   const turnCue = createTurnCueTracker(soundFx);
   const fxOverlay = createFxOverlay(boardEl, tokensLayerEl, soundFx);
-  boardStageEl.append(boardEl, routeSvgEl, tokensLayerEl, fxOverlay.el);
+  let deferredFocusTimer: number | null = null;
+  const clearDeferredFocus = (): void => {
+    if (deferredFocusTimer !== null) {
+      window.clearTimeout(deferredFocusTimer);
+      deferredFocusTimer = null;
+    }
+  };
+  const focusTileId = (tileId: string, behavior: ScrollBehavior = 'smooth', onlyIfNearEdge = false): void => {
+    const tileEl = getBoardTileElement(boardEl, tileId);
+    if (tileEl) boardZoom.scrollToTile(tileEl, behavior, onlyIfNearEdge);
+  };
+  const focusActiveTile = (behavior: ScrollBehavior = 'smooth', onlyIfNearEdge = false): void => {
+    focusTileId(getActivePlayer(options.getState()).tileId, behavior, onlyIfNearEdge);
+  };
+  const boardZoom = createBoardZoomController({
+    boardEl,
+    onFocusActivePlayer: () => focusActiveTile('smooth', false),
+  });
+  hudToggleBtn.addEventListener('click', () => {
+    compactHud = !compactHud;
+    try {
+      window.localStorage.setItem(HUD_COMPACT_STORAGE_KEY, compactHud ? '1' : '0');
+    } catch {
+      // Ignore storage failures.
+    }
+    syncHudCompactUi();
+    scrollCompactHudToActive('smooth');
+    boardZoom.syncLayout();
+  });
+  boardZoom.canvasEl.append(boardEl, routeSvgEl, tokensLayerEl, fxOverlay.el);
+  boardStageEl.append(boardZoom.viewportEl, fxOverlay.bannersEl);
 
   const bottomGrid = mk('section', 'bottom-grid');
   const actionBox = mk('div', 'panel-box');
@@ -117,8 +197,8 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
   function syncHeaderAndHud(): void {
     const state = options.getState();
     options.syncTopbar();
-    hudEl.classList.toggle('is-large-match', state.players.length >= 7);
-    renderPlayersHud(hudEl, state, {
+    hudCardsEl.classList.toggle('is-large-match', state.players.length >= 7);
+    renderPlayersHud(hudCardsEl, state, {
       role: netSession.getRole(),
       roster: netSession.getRoster(),
       myPeerId: netSession.getMyPeerId(),
@@ -215,19 +295,23 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
   }
 
   function syncBoardOverlays(): void {
+    boardZoom.syncLayout();
     drawRoutes();
     renderTokensOverlay(tokensLayerEl, boardEl, options.getState(), netSession.getRoster(), netSession.getCustomAvatars());
   }
 
   window.addEventListener('resize', syncBoardOverlays);
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(syncBoardOverlays).observe(boardEl);
+    const ro = new ResizeObserver(syncBoardOverlays);
+    ro.observe(boardEl);
+    ro.observe(boardStageEl);
   }
 
   return {
     shell,
     hudEl,
     boardStageEl,
+    zoomControlsEl: boardZoom.toolbarEl,
     bottomGrid,
     actionBox,
     isLandingLocked: () => Date.now() < landingLockUntil,
@@ -238,11 +322,12 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     },
     resetVisualState: () => {
       clearLandingLock();
+      clearDeferredFocus();
       hoveredEndTileId = null;
       hoveredPickShopId = null;
       syncBoardHoverHighlight(actionBox, null);
       turnCue.reset();
-      resetPlayersHudCache(hudEl);
+      resetPlayersHudCache(hudCardsEl);
       tokensLayerEl.innerHTML = '';
       fxOverlay.clear();
       prevRenderedState = null;
@@ -294,7 +379,7 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     render: () => {
       const state = options.getState();
       const prev = prevRenderedState;
-      if (prev && prev !== state) stageCashbackHud(hudEl, prev, state);
+      if (prev && prev !== state) stageCashbackHud(hudCardsEl, prev, state);
       const preview = computeMovePreview(state);
       const canAct = netSession.isLocalTurn(state);
       const diffEvents = diffGameStates(prev, state);
@@ -307,6 +392,7 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
 
       syncHeaderAndHud();
       paintBoard(preview, canAct);
+      boardZoom.syncLayout();
       drawRoutes(preview);
       renderTokensOverlay(tokensLayerEl, boardEl, state, netSession.getRoster(), netSession.getCustomAvatars(), moveHints);
       fxOverlay.playStateDiff(prev, state, diffEvents);
@@ -325,15 +411,34 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
         clearLandingLock();
       }
 
-      const activeEl =
-        boardStageEl.scrollWidth > boardStageEl.clientWidth
-          ? getBoardTileElement(boardEl, getActivePlayer(state).tileId)
-          : undefined;
-      if (activeEl) {
-        boardStageEl.scrollTo({
-          left: Math.max(0, activeEl.offsetLeft - boardStageEl.clientWidth / 2 + activeEl.offsetWidth / 2),
-          behavior: 'smooth',
-        });
+      const hadDeferredFocus = deferredFocusTimer !== null;
+      clearDeferredFocus();
+      const elevatorMove = diffEvents.find(
+        (ev): ev is Extract<VisualEvent, { type: 'player_moved' }> =>
+          ev.type === 'player_moved' && ev.kind === 'elevator'
+      );
+
+      const movedOrTurnChanged =
+        !prev ||
+        prev.mapId !== state.mapId ||
+        prev.activePlayerIndex !== state.activePlayerIndex ||
+        getActivePlayer(prev).tileId !== getActivePlayer(state).tileId;
+
+      if (elevatorMove && prev && prev.activePlayerIndex !== state.activePlayerIndex) {
+        // Keep camera on the elevator landing long enough for the player to register their new (or same) floor before panning to the next turn.
+        focusTileId(elevatorMove.toTileId, 'smooth', false);
+        const waitMs = (elevatorMove.durationMs ?? 520) + ELEVATOR_CAMERA_SETTLE_MS;
+        deferredFocusTimer = window.setTimeout(() => {
+          deferredFocusTimer = null;
+          focusActiveTile('smooth', true);
+          if (compactHud) scrollCompactHudToActive('smooth');
+        }, waitMs);
+      } else if (movedOrTurnChanged || hadDeferredFocus) {
+        const isInitialOrMapChange = !prev || prev.mapId !== state.mapId;
+        focusActiveTile(isInitialOrMapChange ? 'auto' : 'smooth', !isInitialOrMapChange);
+        if (compactHud && (!prev || prev.activePlayerIndex !== state.activePlayerIndex || hadDeferredFocus)) {
+          scrollCompactHudToActive(prev ? 'smooth' : 'auto');
+        }
       }
 
       renderActionBox(canAct);

@@ -7,6 +7,7 @@ import {
   contrastRatio,
   DEFAULT_THEME_PREFERENCES,
   deriveThemeTokens,
+  getDefaultShowKeybindHints,
   getDisplayPlayerColor,
   getSeatDashArray,
   sanitizeThemePreferences,
@@ -133,6 +134,14 @@ describe('Theme Presets & Contrast Derivation', () => {
     expect(sorted.rivalBuySort).toBe('expensive');
     expect(sorted.storeOpenSort).toBe('cheapest');
     expect(sorted.restockSort).toBe('cheapest');
+  });
+
+  it('defaults keyboard shortcut hints off on phones/touch devices and preserves explicit toggles', () => {
+    expect(getDefaultShowKeybindHints(390, false)).toBe(false);
+    expect(getDefaultShowKeybindHints(1024, true)).toBe(false);
+    expect(getDefaultShowKeybindHints(1280, false)).toBe(true);
+    expect(sanitizeThemePreferences({ showKeybindHints: false }).showKeybindHints).toBe(false);
+    expect(sanitizeThemePreferences({ showKeybindHints: true }).showKeybindHints).toBe(true);
   });
 
   it('derives WCAG AA tint and keycap tokens across light/dark presets and CVD modes', () => {

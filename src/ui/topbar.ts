@@ -1,7 +1,7 @@
 import { APP_VERSION } from '../config/appVersion';
-import { OFFICIAL_STAGES } from '../config/maps';
-import type { StageId } from '../config/maps';
 import type { NetRole } from '../net/protocol';
+
+const TOPBAR_COLLAPSED_STORAGE_KEY = 'top_shop_topbar_collapsed_v1';
 
 export interface TopbarNetInfo {
   role: NetRole;
@@ -17,11 +17,10 @@ export interface TopbarOptions {
   initialShowRoutes: boolean;
   initialAutoStep: boolean;
   initialSoundEnabled?: boolean;
-  initialStageId: StageId;
+  zoomControlsEl?: HTMLElement;
   onToggleRoutes: (show: boolean) => void;
   onToggleAutoStep: (enabled: boolean) => void;
   onToggleSound?: (enabled: boolean) => void;
-  onSelectStage: (stageId: StageId) => void;
   onOpenHome?: () => void;
   onOpenHowToPlay?: () => void;
   onOpenAppearance?: () => void;
@@ -35,7 +34,7 @@ export interface TopbarOptions {
 
 export interface TopbarController {
   el: HTMLElement;
-  sync: (stageId: StageId, hasSavedMatch: boolean, netInfo?: TopbarNetInfo) => void;
+  sync: (hasSavedMatch: boolean, netInfo?: TopbarNetInfo) => void;
 }
 
 function makeButton(label: string, onClick: () => void, primary = false): HTMLButtonElement {
@@ -46,9 +45,26 @@ function makeButton(label: string, onClick: () => void, primary = false): HTMLBu
   return btn;
 }
 
+function readInitialTopbarCollapsed(): boolean {
+  try {
+    const saved = window.localStorage.getItem(TOPBAR_COLLAPSED_STORAGE_KEY);
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+  } catch {
+    // Ignore storage failures in private browsing or restricted contexts.
+  }
+  return typeof window !== 'undefined' && window.innerWidth < 768;
+}
+
 export function createTopbar(options: TopbarOptions): TopbarController {
   const topbar = document.createElement('header');
   topbar.className = 'topbar';
+
+  let collapsed = readInitialTopbarCollapsed();
+  let lastWaitingCount = 0;
+
+  const head = document.createElement('div');
+  head.className = 'topbar-head';
 
   const title = document.createElement('div');
   title.className = 'topbar-title';
@@ -71,14 +87,53 @@ export function createTopbar(options: TopbarOptions): TopbarController {
       verClickTimer = null;
     }, 1200);
   });
-  title.append(
-    document.createTextNode('TOP SHOP PROTOTYPE '),
-    verTag,
-    document.createTextNode(' — Move: Arrows/WASD, Click Tiles, Esc: Reset')
-  );
+  const hint = document.createElement('span');
+  hint.className = 'topbar-hint';
+  hint.textContent = '— Move: Arrows/WASD, Click Tiles, Esc: Reset';
+
+  title.append(document.createTextNode('TOP SHOP PROTOTYPE '), verTag, hint);
+
+  const collapseBtn = document.createElement('button');
+  collapseBtn.type = 'button';
+  collapseBtn.className = 'topbar-collapse-toggle';
+  const collapseIconEl = document.createElement('span');
+  collapseIconEl.className = 'topbar-collapse-icon';
+  const collapseLabelEl = document.createElement('span');
+  collapseLabelEl.className = 'topbar-collapse-label';
+  collapseBtn.append(collapseIconEl, collapseLabelEl);
+
+  head.append(title, collapseBtn);
 
   const controls = document.createElement('div');
   controls.className = 'topbar-controls';
+
+  const syncCollapsedUi = () => {
+    topbar.classList.toggle('is-collapsed', collapsed);
+    controls.hidden = collapsed;
+    collapseIconEl.textContent = collapsed ? '▾' : '▴';
+    if (collapsed) {
+      collapseLabelEl.textContent = lastWaitingCount > 0 ? `Menu (+${lastWaitingCount})` : 'Menu';
+    } else {
+      collapseLabelEl.textContent = 'Hide';
+    }
+    collapseBtn.classList.toggle('has-waiting', collapsed && lastWaitingCount > 0);
+    const label = collapsed ? 'Show menu and settings controls' : 'Hide menu and settings controls';
+    collapseBtn.title = label;
+    collapseBtn.setAttribute('aria-label', label);
+    collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+  };
+
+  collapseBtn.addEventListener('click', () => {
+    collapsed = !collapsed;
+    try {
+      window.localStorage.setItem(TOPBAR_COLLAPSED_STORAGE_KEY, collapsed ? '1' : '0');
+    } catch {
+      // Ignore storage failures.
+    }
+    syncCollapsedUi();
+  });
+
+  syncCollapsedUi();
 
   const makeToggle = (labelText: string, checked: boolean, onChange: (val: boolean) => void) => {
     const lbl = document.createElement('label');
@@ -95,18 +150,9 @@ export function createTopbar(options: TopbarOptions): TopbarController {
     makeToggle('Auto-Move', options.initialAutoStep, options.onToggleAutoStep),
     makeToggle('SFX', options.initialSoundEnabled ?? true, (v) => options.onToggleSound?.(v))
   );
-
-  const stageSelect = document.createElement('select');
-  stageSelect.setAttribute('aria-label', 'Select Map Stage');
-  for (const stage of OFFICIAL_STAGES) {
-    const opt = document.createElement('option');
-    opt.value = stage.id;
-    opt.textContent = `${stage.name} (${stage.cols}×${stage.floors} · ${stage.shopCount} shops)`;
-    stageSelect.appendChild(opt);
+  if (options.zoomControlsEl) {
+    controls.appendChild(options.zoomControlsEl);
   }
-  stageSelect.value = options.initialStageId;
-  stageSelect.addEventListener('change', () => options.onSelectStage(stageSelect.value as StageId));
-  controls.appendChild(stageSelect);
 
   let saveTimer: number | null = null;
   const homeBtn = options.onOpenHome ? makeButton('Home', options.onOpenHome) : null;
@@ -132,13 +178,14 @@ export function createTopbar(options: TopbarOptions): TopbarController {
   if (appearanceBtn) controls.appendChild(appearanceBtn);
   controls.append(setupBtn, onlineBtn, saveBtn, loadBtn, debugBtn);
 
-  topbar.append(title, controls);
+  topbar.append(head, controls);
   return {
     el: topbar,
-    sync: (stageId, hasSavedMatch, netInfo) => {
+    sync: (hasSavedMatch, netInfo) => {
       const isGuest = netInfo?.role === 'guest';
-      stageSelect.value = stageId;
-      stageSelect.disabled = isGuest;
+      lastWaitingCount = netInfo?.role === 'host' ? (netInfo.waitingCount ?? 0) : 0;
+      syncCollapsedUi();
+
       if (homeBtn) homeBtn.disabled = isGuest;
       setupBtn.disabled = isGuest;
       saveBtn.disabled = isGuest;

@@ -7,6 +7,7 @@ import {
   COLOR_BLIND_OPTIONS,
   DEFAULT_THEME_PREFERENCES,
   getActiveThemePreferences,
+  getDefaultShowKeybindHints,
   getDisplayPlayerColor,
   THEME_PRESETS,
 } from './themeConfig';
@@ -218,6 +219,9 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
       ),
       makeToggle('Color-Code $ Cash & Asset Amounts Across UI & Logs', prefs.colorCodeCash, (v) =>
         commit({ colorCodeCash: v })
+      ),
+      makeToggle('Show Keyboard Shortcut Hints Across UI', prefs.showKeybindHints, (v) =>
+        commit({ showKeybindHints: v })
       )
     );
 
@@ -258,7 +262,9 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
 
     const footer = mk('div', 'setup-footer');
     footer.append(
-      mkBtn('Reset Defaults', () => commit({ ...DEFAULT_THEME_PREFERENCES })),
+      mkBtn('Reset Defaults', () =>
+        commit({ ...DEFAULT_THEME_PREFERENCES, showKeybindHints: getDefaultShowKeybindHints() })
+      ),
       mkBtn('Done', close, 'primary')
     );
 

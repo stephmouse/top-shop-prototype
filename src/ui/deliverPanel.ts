@@ -11,7 +11,7 @@ import {
   getDeliverShopSelectionInfo,
   setDeliverSelectedShopId,
 } from './boardPickState';
-import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow } from './choiceUi';
+import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow, makeKbdHint } from './choiceUi';
 import { setMoneyText } from './moneyText';
 import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
@@ -172,7 +172,7 @@ function appendRestockStep(
   const currentTotal = getShopTotalStock(shop);
 
   const submitBtn = createChoiceButton(
-    'Confirm Delivery (Space / Enter)',
+    'Confirm Delivery',
     () => {
       onHoverShop?.(null);
       setDeliverSelectedShopId(state, null);
@@ -180,6 +180,7 @@ function appendRestockStep(
     },
     { primary: true, confirm: true }
   );
+  submitBtn.querySelector('.choice-btn-label')?.appendChild(makeKbdHint(' (Space / Enter)'));
   const makeKeyActionButton = (keyLabel: string, label: string, onClick: () => void): HTMLButtonElement => {
     const btn = document.createElement('button');
     btn.type = 'button';

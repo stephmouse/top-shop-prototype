@@ -44,7 +44,7 @@ export interface SetupModalController {
 const MODAL_TEMPLATE = `
   <div class="setup-header">
     <h2 class="setup-title">Match Setup &amp; Persistence</h2>
-    <button type="button" data-role="close-header">Resume Match (Esc)</button>
+    <button type="button" data-role="close-header">Resume Match<span class="kbd-hint"> (Esc)</span></button>
   </div>
   <div class="setup-online-banner" hidden data-role="online-banner">
     <span data-role="online-note"></span>

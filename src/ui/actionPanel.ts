@@ -7,7 +7,7 @@ import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/t
 import { getWinnerIds } from '../engine/turn';
 import type { GameState, PencilFace } from '../engine/types';
 import { renderBankPanel } from './bankPanel';
-import { createChoiceButton } from './choiceUi';
+import { createChoiceButton, setLabelWithKbd } from './choiceUi';
 import { renderEventPickPanel, renderEventStorePanel } from './eventPanel';
 import { setMoneyText } from './moneyText';
 import { cancelPencilAnimation, renderPencilPanel } from './pencilView';
@@ -109,9 +109,9 @@ function renderMovementBar(stack: HTMLElement, state: GameState, dispatch: Dispa
     );
   }
 
-  actions.appendChild(
-    makeBtn('Reset Move (Esc)', () => dispatch({ type: 'CANCEL_MOVE' }), { disabled: !canUndo || isEsc })
-  );
+  const resetMoveBtn = makeBtn('Reset Move', () => dispatch({ type: 'CANCEL_MOVE' }), { disabled: !canUndo || isEsc });
+  setLabelWithKbd(resetMoveBtn, 'Reset Move', ' (Esc)');
+  actions.appendChild(resetMoveBtn);
   bar.append(pill, pair, actions);
   stack.appendChild(bar);
 }
@@ -125,9 +125,10 @@ function appendUndoControls(
   const canUndo = canCancelMove(state);
   if (isLandedPrompt && !canUndo) return;
 
-  const resetLabel = isLandedPrompt ? 'Change Route (Esc)' : 'Reset Move (Esc)';
+  const resetBaseLabel = isLandedPrompt ? 'Change Route' : 'Reset Move';
   const undoBtn = makeBtn('Undo Step', () => dispatch({ type: 'UNDO_STEP' }), { disabled: !canUndo });
-  const resetBtn = makeBtn(resetLabel, () => dispatch({ type: 'CANCEL_MOVE' }), { disabled: !canUndo });
+  const resetBtn = makeBtn(resetBaseLabel, () => dispatch({ type: 'CANCEL_MOVE' }), { disabled: !canUndo });
+  setLabelWithKbd(resetBtn, resetBaseLabel, ' (Esc)');
   if (isLandedPrompt) {
     undoBtn.dataset.choiceNav = 'true';
     resetBtn.dataset.choiceNav = 'true';

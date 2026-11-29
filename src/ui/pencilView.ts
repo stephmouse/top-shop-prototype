@@ -3,6 +3,7 @@ import type { GameAction } from '../engine/actions';
 import { getActivePlayer } from '../engine/helpers';
 import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
 import type { GameState, PencilFace } from '../engine/types';
+import { setLabelWithKbd } from './choiceUi';
 import { getContrastInk } from './hudView';
 import { getDisplayPlayerColor } from './themeConfig';
 
@@ -198,19 +199,20 @@ export function renderPencilPanel(
 
   const idleHint = Object.assign(document.createElement('span'), {
     className: 'pencil-idle-hint',
-    textContent: 'Click or Space',
     hidden: Boolean(options.readOnly),
   });
+  setLabelWithKbd(idleHint, 'Tap / Click', ' (Space)');
   stage.appendChild(idleHint);
   wrap.appendChild(stage);
 
   const controls = Object.assign(document.createElement('div'), { className: 'action-stack' });
   const primaryBtn = Object.assign(document.createElement('button'), {
     className: 'primary',
-    textContent: 'Spin Pencil (Space)',
   });
+  setLabelWithKbd(primaryBtn, 'Spin Pencil', ' (Space)');
   primaryBtn.dataset.pencilPrimary = 'true';
-  const quickBtn = Object.assign(document.createElement('button'), { textContent: 'Quick Roll (Q)' });
+  const quickBtn = document.createElement('button');
+  setLabelWithKbd(quickBtn, 'Quick Roll', ' (Q)');
   quickBtn.dataset.hotkey = 'q';
   quickBtn.addEventListener('click', () => {
     cancelPencilAnimation();
@@ -260,7 +262,7 @@ export function renderPencilPanel(
       stage.classList.add('is-interactive');
       stage.title = 'Click or press Space to continue';
       primaryBtn.disabled = false;
-      primaryBtn.textContent = chosenFace === 'E' ? 'Rolled ★ E! (Space)' : `Rolled ${chosenFace}! (Space)`;
+      setLabelWithKbd(primaryBtn, chosenFace === 'E' ? 'Rolled ★ E!' : `Rolled ${chosenFace}!`, ' (Space)');
       activeHoldTimerId = window.setTimeout(commitRoll, LANDED_HOLD_MS);
     } else {
       primaryBtn.textContent = chosenFace === 'E' ? 'Rolled ★ E!' : `Rolled ${chosenFace}!`;
@@ -350,7 +352,7 @@ export function renderPencilPanel(
       stage.classList.remove('is-idle');
       stage.classList.add('is-spinning');
       stage.title = isSlow ? 'Click or tap pencil for instant stop' : 'Click or tap pencil to stop';
-      primaryBtn.textContent = isSlow ? 'Instant Stop (Space)' : 'Stop Pencil (Space)';
+      setLabelWithKbd(primaryBtn, isSlow ? 'Instant Stop' : 'Stop Pencil', ' (Space)');
       quickBtn.disabled = true;
       options.onSpinChange?.(true);
       activeRafId = requestAnimationFrame(tick);

@@ -125,12 +125,19 @@ export function createSoundFx(): SoundFxController {
         tone(up ? 260 : 440, 0.36, 'sine', 0, up ? 440 : 260, 0.048);
         tone(up ? 130 : 215, 0.34, 'triangle', 0, up ? 215 : 130, 0.03);
       } else if (moved.kind === 'elevator') {
-        const durSec = (moved.durationMs ?? 520) / 1000;
-        const goingUp = (moved.verticalSign ?? 1) >= 0;
-        tone(goingUp ? 145 : 185, Math.max(0.25, durSec - 0.1), 'triangle', 0, goingUp ? 185 : 145, 0.028);
-        const dingAt = Math.max(0.22, durSec - 0.06);
-        tone(880, 0.24, 'sine', dingAt, 880, 0.055);
-        tone(1760, 0.2, 'triangle', dingAt + 0.015, 1760, 0.032);
+        if (moved.sameFloor) {
+          tone(160, 0.24, 'triangle', 0, 152, 0.028);
+          tone(440, 0.11, 'sine', 0.25, 392, 0.024);
+          tone(330, 0.13, 'triangle', 0.26, 308, 0.048);
+          tone(233, 0.24, 'triangle', 0.39, 204, 0.054);
+        } else {
+          const durSec = (moved.durationMs ?? 520) / 1000;
+          const goingUp = (moved.verticalSign ?? 1) >= 0;
+          tone(goingUp ? 145 : 185, Math.max(0.25, durSec - 0.1), 'triangle', 0, goingUp ? 185 : 145, 0.028);
+          const dingAt = Math.max(0.22, durSec - 0.06);
+          tone(880, 0.24, 'sine', dingAt, 880, 0.055);
+          tone(1760, 0.2, 'triangle', dingAt + 0.015, 1760, 0.032);
+        }
       }
     }
     const equipped = events.find((e) => e.type === 'chirp_equipped');

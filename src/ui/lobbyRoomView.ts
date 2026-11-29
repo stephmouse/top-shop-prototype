@@ -6,6 +6,7 @@ import { canClientAct, HOST_TOKEN } from '../net/protocol';
 import type { ConnectedPeerInfo, NetRole, RoomRoster } from '../net/protocol';
 import type { MultiplayerSession } from '../net/session';
 import { createAvatarElement } from './avatarSvg';
+import { setLabelWithKbd } from './choiceUi';
 import { createColorPickerButton, PLAYER_COLOR_SWATCHES } from './colorPickerButton';
 import { resolvePlayerAvatar } from './hudView';
 import { createProfileEditorRow } from './playerProfile';
@@ -35,7 +36,12 @@ export const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, className: str
   Object.assign(document.createElement(tag), { className, textContent });
 
 export function mkBtn(label: string, onClick: () => void, cls = '', disabled = false): HTMLButtonElement {
-  const btn = Object.assign(mk('button', cls, label), { type: 'button' as const, disabled });
+  const btn = Object.assign(mk('button', cls), { type: 'button' as const, disabled });
+  if (label.endsWith(' (Esc)')) {
+    setLabelWithKbd(btn, label.slice(0, -6), ' (Esc)');
+  } else {
+    btn.textContent = label;
+  }
   btn.addEventListener('click', onClick);
   return btn;
 }

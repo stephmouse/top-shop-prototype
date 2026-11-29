@@ -15,7 +15,7 @@ import {
   setEventConfirmStoreTypeId,
   setEventSelectedShopId,
 } from './boardPickState';
-import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow } from './choiceUi';
+import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow, makeKbdHint, setLabelWithKbd } from './choiceUi';
 import { formatLotLabel, groupEmptyLotsBySection } from './lotLabels';
 import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
@@ -51,7 +51,9 @@ export function renderEventPickPanel(
   const pickedDef = chosenCardId ? EVENT_CARDS.find((c) => c.id === chosenCardId) : undefined;
 
   if (revealedSlot === null || !chosenCardId || !pickedDef) {
-    header.appendChild(mkSpan('', 'Choose 1 of 3 face-down Event Cards (click or press 1–3)'));
+    const pickPrompt = mkSpan('', 'Choose 1 of 3 face-down Event Cards');
+    pickPrompt.appendChild(makeKbdHint(' (click or press 1–3)'));
+    header.appendChild(pickPrompt);
     state.eventChoices.forEach((_cardId, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -72,8 +74,8 @@ export function renderEventPickPanel(
     const applyBtn = Object.assign(document.createElement('button'), {
       type: 'button',
       className: 'primary',
-      textContent: 'Apply Event (Space / Enter)',
     });
+    setLabelWithKbd(applyBtn, 'Apply Event', ' (Space / Enter)');
     applyBtn.dataset.pencilPrimary = 'true';
     applyBtn.addEventListener('click', commitPick);
     header.appendChild(applyBtn);

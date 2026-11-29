@@ -11,6 +11,7 @@ import type { VisualEvent } from './stateDiff';
 
 export interface FxOverlayController {
   el: HTMLElement;
+  bannersEl: HTMLElement;
   playStateDiff: (prev: GameState | null, next: GameState, precomputedEvents?: VisualEvent[]) => void;
   showTurnPing: (fromName: string, targetPlayerName: string, targetPlayerId: string) => void;
   clear: () => void;
@@ -44,6 +45,9 @@ export function createFxOverlay(
   const layer = document.createElement('div');
   layer.className = 'fx-layer';
   layer.setAttribute('aria-hidden', 'true');
+  const bannersLayer = document.createElement('div');
+  bannersLayer.className = 'fx-banners-layer';
+  bannersLayer.setAttribute('aria-hidden', 'true');
 
   const elemTimers = new WeakMap<HTMLElement, number>();
   const activeTimers = new Set<number>();
@@ -59,9 +63,11 @@ export function createFxOverlay(
   }
 
   function removeByClass(cls: string): void {
-    for (const child of Array.from(layer.children)) {
-      if (((child as HTMLElement).className || '').includes(cls)) {
-        removeNode(child as HTMLElement);
+    for (const parent of [layer, bannersLayer]) {
+      for (const child of Array.from(parent.children)) {
+        if (((child as HTMLElement).className || '').includes(cls)) {
+          removeNode(child as HTMLElement);
+        }
       }
     }
   }
@@ -107,6 +113,7 @@ export function createFxOverlay(
     }
     activeFxTargets.clear();
     layer.innerHTML = '';
+    bannersLayer.innerHTML = '';
   }
 
   function playStateDiff(prev: GameState | null, next: GameState, precomputedEvents?: VisualEvent[]): void {
@@ -149,7 +156,13 @@ export function createFxOverlay(
           body?.style?.setProperty?.('--fx-dur', `${ms}ms`);
           triggerFxClass(body, 'fx-elevator', ms);
           scheduleTimer(
-            () => triggerFxClass(getBoardTileElement(boardEl, ev.toTileId), 'fx-elevator-arrive', 520),
+            () => {
+              const destEl = getBoardTileElement(boardEl, ev.toTileId);
+              triggerFxClass(destEl, 'fx-elevator-arrive', 520);
+              if (ev.sameFloor) {
+                spawnFloatBadge(destEl, 'Same Floor!', 'is-pts', bumpStack(ev.toTileId));
+              }
+            },
             Math.max(120, ms - 80)
           );
         }
@@ -202,7 +215,7 @@ export function createFxOverlay(
         scheduleTimer(() => {
           removeByClass('fx-cashback-banner');
           const banner = createCashbackBannerElement(ev);
-          layer.appendChild(banner);
+          bannersLayer.appendChild(banner);
           scheduleTimer(() => removeNode(banner), 1950);
           soundFx?.playCashbackFanfare();
           triggerFxClass(getTokenBodyElement(tokensLayerEl, ev.buyerId), 'fx-celebrate', 650);
@@ -214,7 +227,7 @@ export function createFxOverlay(
         const spawnMonth = () => {
           removeByClass('fx-month-banner');
           const banner = createMonthBannerElement(ev.month, ev.year);
-          layer.appendChild(banner);
+          bannersLayer.appendChild(banner);
           soundFx?.playMonthFlip();
           scheduleTimer(() => removeNode(banner), 1380);
         };
@@ -226,13 +239,14 @@ export function createFxOverlay(
 
   return {
     el: layer,
+    bannersEl: bannersLayer,
     playStateDiff,
     showTurnPing: (fromName, targetPlayerName, targetPlayerId) => {
       removeByClass('fx-ping-banner');
       const banner = document.createElement('div');
       banner.className = 'fx-ping-banner';
       banner.textContent = `🔔 ${fromName} nudged ${targetPlayerName} — it's your turn!`;
-      layer.appendChild(banner);
+      bannersLayer.appendChild(banner);
       triggerFxClass(getTokenBodyElement(tokensLayerEl, targetPlayerId), 'fx-celebrate', 650);
       scheduleTimer(() => removeNode(banner), 2400);
     },
