@@ -224,6 +224,7 @@ export interface GameState {
   shops: Record<string, Shop>;
   segmentPools: Record<string, string[]>;
   lastPurchaseReceipt?: PurchaseReceipt | null;
+  debugGuaranteedCashback?: boolean;
   winnerId: string | null;
   winnerIds?: string[];
   winReason?: WinReason | null;

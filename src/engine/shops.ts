@@ -19,6 +19,7 @@ import {
   getSignatureOpenEligibility,
   recomputeSegmentChainLevels,
   resumeAfterPostAction,
+  trimStockToCapacity,
 } from './shopHelpers';
 import type { GameState, Shop } from './types';
 
@@ -36,6 +37,7 @@ export {
   getSignatureOpenEligibility,
   recomputeSegmentChainLevels,
   resumeAfterPostAction,
+  trimStockToCapacity,
 } from './shopHelpers';
 export {
   handleBuyRivalItems,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STORE_TYPES } from '../src/config/balance';
 import { getPlayerMatchStats } from '../src/engine/matchStats';
 import { applyAction, createInitialGameState } from '../src/engine/state';
 import {
@@ -8,6 +9,7 @@ import {
   debugMutateShop,
   debugOpenBankMenu,
   debugSeedSampleStats,
+  debugToggleGuaranteedCashback,
   debugTriggerEventCard,
   debugTriggerVictory,
 } from '../src/ui/debugActions';
@@ -93,5 +95,37 @@ describe('debug tools state transforms', () => {
     const win99 = debugTriggerVictory(seeded, 'bank_99_points', 'p_1');
     expect(win99.winReason).toBe('bank_99_points');
     expect(win99.players[0]!.points).toBe(99);
+  });
+
+  it('toggles Guaranteed Cash Back for rival purchases across any seed', () => {
+    const item = STORE_TYPES.bakery!.items[0]!;
+    for (const seed of [1, 2, 3, 7, 42]) {
+      const base = createInitialGameState(PLAYERS, { startingCash: 3000, startingPlayer: 0 }, seed, 'stage_0');
+      const setup = {
+        ...base,
+        phase: 'SHOP_BUY_RIVAL' as const,
+        players: base.players.map((p, idx) => (idx === 0 ? { ...p, tileId: 'f1_c1' } : p)),
+        shops: {
+          ...base.shops,
+          shop_1_1: {
+            ...base.shops.shop_1_1!,
+            ownerId: 'p_2',
+            storeTypeId: 'bakery',
+            level: 1 as const,
+            stock: { [item.id]: 1 },
+          },
+        },
+      };
+      const guaranteed = debugToggleGuaranteedCashback(setup);
+      expect(guaranteed.debugGuaranteedCashback).toBe(true);
+      expect(isValidGameState(guaranteed)).toBe(true);
+
+      const bought = applyAction(guaranteed, { type: 'BUY_RIVAL_ITEMS', itemIds: [item.id] });
+      expect(bought.lastPurchaseReceipt?.cashbackCount).toBe(1);
+      expect(bought.lastPurchaseReceipt?.cashbackRefund).toBe(item.retailPrice * 2);
+
+      const toggledOff = debugToggleGuaranteedCashback(bought);
+      expect(toggledOff.debugGuaranteedCashback).toBe(false);
+    }
   });
 });

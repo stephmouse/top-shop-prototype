@@ -9,14 +9,15 @@ import {
   computeShopAssetValue,
   formatTileCoord,
   getEffectiveItemRetailPrice,
+  getPreSaleItemRetailPrice,
 } from '../engine/helpers';
 import { getShopTotalStock } from '../engine/shops';
-import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
+import { formatRoundsLabel, formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
 import type { GameState } from '../engine/types';
 import type { RoomRoster } from '../net/protocol';
 import { resolvePlayerSignatures } from '../net/signatureSync';
 import { addLobbySection, mk, mkBtn } from './lobbyRoomView';
-import { setMoneyText } from './moneyText';
+import { setFormattedPrice, setMoneyText } from './moneyText';
 import { createStoreIconSvg } from './storeTileView';
 import { getDisplayPlayerColor } from './themeConfig';
 
@@ -113,13 +114,13 @@ export function createStoreInspectorModal(options: StoreInspectorOptions): Store
     );
     if (shop.closedWindow) {
       const rd = getTimedWindowRoundsLeft(state, shop.closedWindow);
-      const pill = mk('span', 'player-meta-chip is-debuff', `CLOSED (${rd} rd)`);
+      const pill = mk('span', 'player-meta-chip is-debuff', `CLOSED (${formatRoundsLabel(rd)})`);
       pill.title = formatTimedWindowEndpoint(state, shop.closedWindow, 'Reopens');
       pills.appendChild(pill);
     }
     if (owner?.doublePriceWindow) {
       const rd = getTimedWindowRoundsLeft(state, owner.doublePriceWindow);
-      const pill = mk('span', 'player-meta-chip is-buff', `2× Prices (${rd} rd)`);
+      const pill = mk('span', 'player-meta-chip is-buff', `2× Prices (${formatRoundsLabel(rd)})`);
       pill.title = formatTimedWindowEndpoint(state, owner.doublePriceWindow, '2× prices end');
       pills.appendChild(pill);
     }
@@ -135,7 +136,9 @@ export function createStoreInspectorModal(options: StoreInspectorOptions): Store
     for (const item of sorted) {
       const qty = shop.stock[item.id] ?? 0;
       const unlocked = item.tier <= shop.level;
+      const preSalePrice = getPreSaleItemRetailPrice(state, item, shop.ownerId);
       const effectivePrice = getEffectiveItemRetailPrice(state, item, shop.ownerId);
+      const originalPrice = state.globalSale && effectivePrice < preSalePrice ? preSalePrice : null;
       const cbPct = Math.round(item.cashbackChance * 100);
 
       const row = mk(
@@ -144,14 +147,14 @@ export function createStoreInspectorModal(options: StoreInspectorOptions): Store
       );
       const left = mk('div', 'inspector-item-main');
       const subSpan = mk('span', 'inspector-item-sub', '');
-      setMoneyText(subSpan, `L${item.tier} · Wholesale $${item.wholesaleCost} · Cash Back ${cbPct}%`);
+      setMoneyText(subSpan, `L${item.tier} · Wholesale $${item.wholesaleCost} · ${cbPct}% chance for 2× Cash Back`);
       left.append(
         mk('span', 'inspector-item-name', getShopItemDisplayName(shop, item, state.players, sigMap)),
         subSpan
       );
       const right = mk('div', 'inspector-item-right');
       const priceSpan = mk('span', 'inspector-item-price', '');
-      setMoneyText(priceSpan, `$${effectivePrice}`);
+      setFormattedPrice(priceSpan, effectivePrice, originalPrice);
       right.append(
         priceSpan,
         mk(

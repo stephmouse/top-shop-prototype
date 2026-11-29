@@ -4,10 +4,11 @@ import type { SignatureStoreSpec } from '../config/signatureStore';
 import type { StoreIconId } from '../config/storeVisuals';
 import { formatTileCoord, getActivePlayer } from '../engine/helpers';
 import type { EndTarget, MoveOption, MovePreview } from '../engine/movePreview';
+import { formatTimedWindowEndpoint } from '../engine/timedEffects';
 import type { GameState, Tile } from '../engine/types';
 import type { BoardShopPickSpec } from './boardPickState';
 import { getContrastInk } from './hudView';
-import { setMoneyText } from './moneyText';
+import { appendFormattedPrice, setMoneyText } from './moneyText';
 import {
   computeChainAdjacency,
   computeEscalatorAdjacency,
@@ -42,6 +43,8 @@ interface TileDomRef {
   nameTextEl: HTMLSpanElement;
   statsEl: HTMLElement;
   shelfEl: HTMLElement;
+  saleTagEl: HTMLSpanElement;
+  salePctEl: HTMLSpanElement;
   shutterEl: HTMLElement;
   lastIconId?: StoreIconId;
 }
@@ -141,11 +144,21 @@ function mountBoardTiles(container: HTMLElement, state: GameState, cols: number,
       const spacer = document.createElement('div');
       spacer.className = 'tile-tokens';
 
+      const saleTagEl = document.createElement('span');
+      saleTagEl.className = 'tile-sale-tag';
+      saleTagEl.hidden = true;
+      const saleKickerEl = document.createElement('span');
+      saleKickerEl.className = 'tile-sale-kicker';
+      saleKickerEl.textContent = 'SALE!';
+      const salePctEl = document.createElement('span');
+      salePctEl.className = 'tile-sale-pct';
+      saleTagEl.append(saleKickerEl, salePctEl);
+
       const shutterEl = document.createElement('div');
       shutterEl.className = 'tile-shutter';
       shutterEl.textContent = 'CLOSED';
 
-      cell.append(awningEl, header, body, spacer, shutterEl);
+      cell.append(awningEl, header, body, spacer, saleTagEl, shutterEl);
 
       cell.addEventListener('click', () => {
         const inter = cache.currentInteraction;
@@ -194,7 +207,20 @@ function mountBoardTiles(container: HTMLElement, state: GameState, cols: number,
         nameEl.style.removeProperty('--marquee-dx');
       });
 
-      cache.tileRefs.set(tile.id, { cell, awningEl, ownerTagEl, badgeEl, iconEl, nameEl, nameTextEl, statsEl, shelfEl, shutterEl });
+      cache.tileRefs.set(tile.id, {
+        cell,
+        awningEl,
+        ownerTagEl,
+        badgeEl,
+        iconEl,
+        nameEl,
+        nameTextEl,
+        statsEl,
+        shelfEl,
+        saleTagEl,
+        salePctEl,
+        shutterEl,
+      });
       container.appendChild(cell);
     }
   }
@@ -231,12 +257,18 @@ export function renderBoard(
 
   const activePlayer = getActivePlayer(state);
   const pick = interaction?.shopPick;
+  const globalSale = state.globalSale;
+  const globalSalePct = globalSale ? Math.round((1 - globalSale.priceMultiplier) * 100) : 0;
+  const globalSaleText = globalSale ? `${globalSalePct}% OFF!` : '';
+  const globalSaleTooltip = globalSale
+    ? `${globalSale.label} (${globalSalePct}% OFF) · ${formatTimedWindowEndpoint(state, globalSale.timer, 'Ends')}`
+    : '';
 
   for (const tile of tileValues) {
     const ref = cache.tileRefs.get(tile.id);
     if (!ref) continue;
 
-    const { cell, awningEl, ownerTagEl, badgeEl, iconEl, nameEl, nameTextEl, statsEl, shelfEl, shutterEl } = ref;
+    const { cell, awningEl, ownerTagEl, badgeEl, iconEl, nameEl, nameTextEl, statsEl, shelfEl, saleTagEl, salePctEl, shutterEl } = ref;
     const isActiveTile = activePlayer.tileId === tile.id;
     const nextOpt = cache.nextByTile.get(tile.id);
     const endTarget = cache.endByTile.get(tile.id);
@@ -244,6 +276,7 @@ export function renderBoard(
     const pickSelected = Boolean(pickTarget && tile.shopSlotId === pick?.selectedShopId);
     const pickHovered = Boolean(pickTarget && tile.shopSlotId === pick?.hoveredShopId);
     const content = formatTileContent(state, tile, hasMultiShaft, interaction?.syncedSignatures);
+    const showSaleTag = Boolean(globalSale && content.isOwned && !content.isClosed);
     const { chainLeft, chainRight } = computeChainAdjacency(state, tile, content.shop);
     const escAdj = computeEscalatorAdjacency(state, tile);
 
@@ -259,6 +292,7 @@ export function renderBoard(
     if (content.isSignature) classes.push('is-signature');
     if (content.isVacantShop) classes.push('is-vacant');
     if (content.isClosed) classes.push('is-closed');
+    if (showSaleTag) classes.push('is-on-sale');
     if (chainLeft) classes.push('chain-left');
     if (chainRight) classes.push('chain-right');
     if (escAdj.joinUp) classes.push('esc-join-up');
@@ -272,7 +306,9 @@ export function renderBoard(
       ? 'Separate escalator flight — does not connect to the floor below'
       : escAdj.splitAbove
         ? 'Separate escalator flight — does not connect to the floor above'
-        : '';
+        : showSaleTag
+          ? globalSaleTooltip
+          : '';
 
     const ownerIdx = content.shop?.ownerId
       ? state.players.findIndex((p) => p.id === content.shop?.ownerId)
@@ -327,10 +363,25 @@ export function renderBoard(
 
     nameTextEl.textContent = content.name;
     nameEl.title = content.name;
-    setMoneyText(statsEl, content.stats ?? '');
+    if (content.priceDisplay) {
+      statsEl.textContent = '';
+      if (content.statsPrefix) {
+        statsEl.appendChild(document.createTextNode(content.statsPrefix));
+      }
+      appendFormattedPrice(
+        statsEl,
+        content.priceDisplay.price,
+        content.priceDisplay.originalPrice,
+        content.priceDisplay.suffix ?? ''
+      );
+    } else {
+      setMoneyText(statsEl, content.stats ?? '');
+    }
     statsEl.title = content.statsTooltip ?? '';
     statsEl.hidden = !content.stats;
     updateShopShelf(shelfEl, content.shop);
+    saleTagEl.hidden = !showSaleTag;
+    salePctEl.textContent = showSaleTag ? globalSaleText : '';
     shutterEl.textContent = content.isClosed ? `CLOSED (${content.closedRounds} rd)` : 'CLOSED';
     shutterEl.title = content.closedTooltip ?? '';
   }

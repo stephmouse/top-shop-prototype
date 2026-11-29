@@ -51,3 +51,39 @@ export function setMoneyText(el: Element, text: string, kind: MoneyTextKind = 'c
   if (!text) return;
   el.appendChild(createMoneyFragment(text, kind));
 }
+
+/**
+ * Appends an item price to `parent`, rendering `<s>$original</s> $sale` when on sale (`originalPrice > price`),
+ * or a normal highlighted `$price` otherwise. Optional `suffix` (e.g. `'×2'`) is appended to the active price.
+ */
+export function appendFormattedPrice(
+  parent: Element | DocumentFragment,
+  price: number,
+  originalPrice?: number | null,
+  suffix = ''
+): void {
+  if (originalPrice != null && originalPrice > price) {
+    const orig = document.createElement('s');
+    orig.className = 'price-original';
+    orig.textContent = `$${originalPrice}`;
+    parent.appendChild(orig);
+    parent.appendChild(document.createTextNode(' '));
+    const sale = document.createElement('span');
+    sale.className = 'cash-amt price-sale';
+    sale.textContent = `$${price}${suffix}`;
+    parent.appendChild(sale);
+    return;
+  }
+  parent.appendChild(createMoneyFragment(`$${price}${suffix}`));
+}
+
+/** Clears `el` and renders a retail item price (struck-out original + discounted sale price when applicable). */
+export function setFormattedPrice(
+  el: Element,
+  price: number,
+  originalPrice?: number | null,
+  suffix = ''
+): void {
+  el.textContent = '';
+  appendFormattedPrice(el, price, originalPrice, suffix);
+}

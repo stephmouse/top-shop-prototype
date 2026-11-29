@@ -39,6 +39,24 @@ button.primary .cash-amt.is-loss {
   color: inherit;
 }
 
+.price-original {
+  color: var(--muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  opacity: 0.78;
+}
+
+button.primary .price-original {
+  color: var(--primary-ink);
+  opacity: 0.72;
+}
+
+.price-sale {
+  font-weight: 800;
+}
+
 /* Owner seat badge (P1-P8) inside shop tile header */
 .tile-owner-tag {
   display: none;

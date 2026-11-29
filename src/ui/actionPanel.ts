@@ -3,7 +3,7 @@ import type { WalkSoundChoice } from '../config/walkSounds';
 import type { GameAction } from '../engine/actions';
 import { formatCalendarDate } from '../engine/eventDraw';
 import { canCancelMove, getActivePlayer, getAvailableDirections } from '../engine/helpers';
-import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
+import { formatRoundsLabel, formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
 import { getWinnerIds } from '../engine/turn';
 import type { GameState, PencilFace } from '../engine/types';
 import { renderBankPanel } from './bankPanel';
@@ -170,7 +170,7 @@ export function renderActionPanel(
   const dateTag = formatCalendarDate(state.month, state.year);
   const saleRd = state.globalSale ? getTimedWindowRoundsLeft(state, state.globalSale.timer) : 0;
   const saleTag = state.globalSale
-    ? ` | ${state.globalSale.label} (${Math.round((1 - state.globalSale.priceMultiplier) * 100)}% OFF · ${saleRd} rd)`
+    ? ` | ${state.globalSale.label} (${Math.round((1 - state.globalSale.priceMultiplier) * 100)}% OFF · ${formatRoundsLabel(saleRd)})`
     : '';
   if (state.globalSale) {
     heading.title = formatTimedWindowEndpoint(state, state.globalSale.timer, `${state.globalSale.label} ends`);

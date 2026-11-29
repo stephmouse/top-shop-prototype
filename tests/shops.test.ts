@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SHOP_RULES, STORE_CAPACITY_BY_LEVEL, STORE_TYPES } from '../src/config/balance';
 import { computeOpenCostForLevel, computePlayerRank } from '../src/engine/helpers';
 import { nextRandom } from '../src/engine/rng';
-import { getAllowedStoreTypeIds, getShopTotalStock } from '../src/engine/shops';
+import { getAllowedStoreTypeIds, getShopTotalStock, trimStockToCapacity } from '../src/engine/shops';
 import { applyAction, createInitialGameState } from '../src/engine/state';
 
 const PLAYERS = [{ name: 'Alice' }, { name: 'Bob' }];
@@ -326,5 +326,58 @@ describe('shops, chains, delivery, cashback, buyouts, and liquidation', () => {
       expect(Math.min(...seen)).toBe(minExp);
       expect(Math.max(...seen)).toBe(maxExp);
     }
+  });
+
+  it('trims excess stock from the cheapest items first when a chain is demoted (PS1 SLUS_013.33 parity)', () => {
+    const def = STORE_TYPES.bakery!;
+    const sortedAsc = [...def.items].sort((a, b) => a.retailPrice - b.retailPrice);
+    const [item1, item2, item3, item4, , item6] = sortedAsc;
+
+    // 1. Playtest case: full L2 chain (items 1..4) demoted to L1 via rival buyout of adjacent slot -> drops item1, keeps items 2..4
+    const base = createInitialGameState(PLAYERS, { startingCash: 10000 }, 1, 'stage_0');
+    const buyoutState = {
+      ...base,
+      activePlayerIndex: 1,
+      phase: 'SHOP_BUY_SLOT' as const,
+      players: base.players.map((p, i) => (i === 1 ? { ...p, tileId: 'f1_c2' } : p)),
+      shops: {
+        ...base.shops,
+        shop_1_1: {
+          ...base.shops.shop_1_1!,
+          ownerId: 'p_1',
+          storeTypeId: 'bakery',
+          level: 2 as const,
+          stock: { [item1!.id]: 1, [item2!.id]: 1, [item3!.id]: 1, [item4!.id]: 1 },
+        },
+        shop_1_2: {
+          ...base.shops.shop_1_2!,
+          ownerId: 'p_1',
+          storeTypeId: 'bakery',
+          level: 2 as const,
+          stock: {},
+        },
+      },
+    };
+    const afterBuyout = applyAction(buyoutState, { type: 'BUYOUT_SHOP', storeTypeId: 'gameland' });
+    const demoted = afterBuyout.shops.shop_1_1!;
+    expect(demoted.level).toBe(1);
+    expect(getShopTotalStock(demoted)).toBe(3);
+    expect(demoted.stock[item1!.id]).toBeUndefined();
+    expect(demoted.stock[item2!.id]).toBe(1);
+    expect(demoted.stock[item3!.id]).toBe(1);
+    expect(demoted.stock[item4!.id]).toBe(1);
+
+    // 2. Multi-unit L4 -> L1 demotion keeps most expensive items up to cap=3
+    expect(
+      trimStockToCapacity('bakery', { [item6!.id]: 2, [item3!.id]: 2, [item1!.id]: 2 }, 1)
+    ).toEqual({
+      [item6!.id]: 2,
+      [item3!.id]: 1,
+    });
+
+    // 3. Under-capacity L4 (2 high-tier items) demoted to L1 loses nothing
+    expect(trimStockToCapacity('bakery', { [item6!.id]: 2 }, 1)).toEqual({
+      [item6!.id]: 2,
+    });
   });
 });

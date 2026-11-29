@@ -12,6 +12,7 @@ import {
   debugMutateShop,
   debugOpenBankMenu,
   debugSeedSampleStats,
+  debugToggleGuaranteedCashback,
   debugTriggerEventCard,
   debugTriggerVictory,
 } from './debugActions';
@@ -118,7 +119,7 @@ export function createDebugDrawer(options: DebugDrawerOptions): DebugDrawerContr
     const statusBar = mk(
       'div',
       'debug-status-bar',
-      `${formatCalendarDate(state.month, state.year)} · T${state.turnNumber} · ${active.name} · ${state.phase}`
+      `${formatCalendarDate(state.month, state.year)} · T${state.turnNumber} · ${active.name} · ${state.phase}${state.debugGuaranteedCashback ? ' · 100% Cash Back' : ''}`
     );
     drawer.appendChild(statusBar);
 
@@ -147,7 +148,12 @@ export function createDebugDrawer(options: DebugDrawerOptions): DebugDrawerContr
       mkBtn('End Turn', () => options.onApplyDebugState(debugAdvanceTurn(options.getState()))),
       mkBtn('+1 Month', () => options.onApplyDebugState(debugAdvanceMonth(options.getState())))
     );
-    turnSec.append(diceGrid, flowRow);
+    const cbToggleBtn = mkBtn(
+      `💸 Guaranteed Cash Back: ${state.debugGuaranteedCashback ? 'ON' : 'OFF'}`,
+      () => options.onApplyDebugState(debugToggleGuaranteedCashback(options.getState())),
+      state.debugGuaranteedCashback ? 'primary debug-full-btn' : 'debug-full-btn'
+    );
+    turnSec.append(diceGrid, flowRow, cbToggleBtn);
     body.appendChild(turnSec);
 
     // 2. Player Editor

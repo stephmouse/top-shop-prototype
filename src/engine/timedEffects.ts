@@ -61,6 +61,11 @@ export function getTimedWindowRoundsLeft(
     : Math.floor(remaining / playerCount) + 1;
 }
 
+/** Formats a round count as `1 round` / `N rounds` for readable UI badges. */
+export function formatRoundsLabel(rounds: number): string {
+  return `${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
+}
+
 /** Formats an unambiguous endpoint tooltip naming whose turn ends the effect. */
 export function formatTimedWindowEndpoint(
   state: GameState,

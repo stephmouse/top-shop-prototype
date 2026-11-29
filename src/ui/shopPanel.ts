@@ -7,6 +7,7 @@ import {
   computeShopAssetValue,
   getActivePlayer,
   getEffectiveItemRetailPrice,
+  getPreSaleItemRetailPrice,
   getTile,
 } from '../engine/helpers';
 import { computeResultingChainLevel, getAllowedStoreTypeIds, getSignatureOpenEligibility } from '../engine/shops';
@@ -16,7 +17,7 @@ import { getLiquidateConfirmShopId, handleLiquidatePickClick } from './boardPick
 import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow, setLabelWithKbd } from './choiceUi';
 import { formatShopLocation, renderDeliverPanel } from './deliverPanel';
 import type { DispatchFn } from './deliverPanel';
-import { setMoneyText } from './moneyText';
+import { setFormattedPrice, setMoneyText } from './moneyText';
 import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
 export { renderDeliverPanel };
@@ -184,6 +185,7 @@ export function renderBuyRivalPanel(
     slotIdx: number;
     item: ItemDef;
     price: number;
+    originalPrice: number | null;
   }
 
   const rivalSort = getActiveThemePreferences().rivalBuySort;
@@ -193,9 +195,11 @@ export function renderBuyRivalPanel(
   const slots: ShelfSlot[] = [];
   for (const item of sortedItems) {
     const qty = shop.stock[item.id] ?? 0;
+    const preSalePrice = getPreSaleItemRetailPrice(state, item, shop.ownerId);
     const price = getEffectiveItemRetailPrice(state, item, shop.ownerId);
+    const originalPrice = state.globalSale && price < preSalePrice ? preSalePrice : null;
     for (let k = 0; k < qty; k++) {
-      slots.push({ slotIdx: slots.length, item, price });
+      slots.push({ slotIdx: slots.length, item, price, originalPrice });
     }
   }
 
@@ -212,6 +216,7 @@ export function renderBuyRivalPanel(
   const refresh = () => {
     for (const { btn, slot, statusEl } of slotButtons) {
       const picked = slot.slotIdx === selectedSlotIdx;
+      const cbPct = Math.round(slot.item.cashbackChance * 100);
       btn.classList.toggle('is-selected', picked);
       btn.classList.toggle('primary', picked);
       if (picked) {
@@ -222,7 +227,7 @@ export function renderBuyRivalPanel(
       if (picked) {
         setLabelWithKbd(statusEl, 'Confirm Buy?', ' (Space / Enter)');
       } else {
-        statusEl.textContent = 'Tap to select';
+        statusEl.textContent = `${cbPct}% chance for 2× Cash Back`;
       }
     }
     const stepText =
@@ -237,12 +242,14 @@ export function renderBuyRivalPanel(
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'rival-item-card';
+    const cbPct = Math.round(slot.item.cashbackChance * 100);
+    btn.title = `${cbPct}% chance to win 2× the item's price back from the owner`;
     const nameEl = document.createElement('span');
     nameEl.className = 'rival-item-name';
     nameEl.textContent = getShopItemDisplayName(shop, slot.item, state.players, syncedSignatures);
     const metaEl = document.createElement('span');
     metaEl.className = 'rival-item-meta';
-    setMoneyText(metaEl, `$${slot.price} · CB ${Math.round(slot.item.cashbackChance * 100)}%`);
+    setFormattedPrice(metaEl, slot.price, slot.originalPrice);
     const statusEl = document.createElement('span');
     statusEl.className = 'rival-item-pick';
     btn.append(nameEl, metaEl, statusEl);
@@ -260,7 +267,10 @@ export function renderBuyRivalPanel(
   }
 
   refresh();
-  list.append(summary, grid);
+  const cashbackNote = document.createElement('div');
+  cashbackNote.className = 'rival-cashback-note';
+  cashbackNote.textContent = "Cash Back = chance to win 2× the item's price back from the owner.";
+  list.append(summary, cashbackNote, grid);
   if (boughtCount >= 1) {
     const actionsRow = document.createElement('div');
     actionsRow.className = 'rival-actions-row';
@@ -277,7 +287,7 @@ export function renderBuyRivalPanel(
       receipt.pointsAwarded && receipt.pointsAwarded > 0
         ? `+${receipt.pointsAwarded} pt${receipt.pointsAwarded === 1 ? '' : 's'}`
         : 'No points';
-    const cbText = isCb ? ` · CASH BACK! +$${receipt.cashbackRefund}` : '';
+    const cbText = isCb ? ` · 2× CASH BACK! +$${receipt.cashbackRefund}` : '';
     setMoneyText(banner, `Bought ${receipt.itemName ?? 'item'} (-$${receipt.grossPaid}) · ${ptsText}${cbText}`);
     list.appendChild(banner);
   }

@@ -141,6 +141,39 @@ export function buildStarterStock(storeTypeId: string, level: 1 | 2 | 3 | 4): Re
   return stock;
 }
 
+/**
+ * Mirrors PS1 SLUS_013.33 (0x80076a5c..0x80076ad4, 0x80076c2c): shelves remain sorted
+ * most-expensive to cheapest, and excess slots beyond the new level capacity are cleared
+ * from the back (dropping the cheapest stocked items first).
+ */
+export function trimStockToCapacity(
+  storeTypeId: string | null,
+  stock: Record<string, number>,
+  level: 1 | 2 | 3 | 4
+): Record<string, number> {
+  const maxCap = STORE_CAPACITY_BY_LEVEL[level];
+  let total = 0;
+  for (const qty of Object.values(stock)) {
+    if (qty > 0) total += qty;
+  }
+  if (total <= maxCap || !storeTypeId) return stock;
+  const def = STORE_TYPES[storeTypeId];
+  if (!def) return stock;
+
+  const byPriceDesc = [...def.items].sort((a, b) => b.retailPrice - a.retailPrice);
+  const trimmed: Record<string, number> = {};
+  let remaining = maxCap;
+  for (const item of byPriceDesc) {
+    if (remaining <= 0) break;
+    const qty = Math.max(0, stock[item.id] ?? 0);
+    if (qty <= 0) continue;
+    const kept = Math.min(qty, remaining);
+    trimmed[item.id] = kept;
+    remaining -= kept;
+  }
+  return trimmed;
+}
+
 /** Returns the total number of shop slots in a given segment. */
 export function getSegmentSlotCount(state: GameState, segmentId: string): number {
   let count = 0;
@@ -205,7 +238,11 @@ export function recomputeSegmentChainLevels(
     const component = collectConnectedChain(state, shops, startShop, visited);
     const level = Math.min(4, component.length) as 1 | 2 | 3 | 4;
     for (const member of component) {
-      shops[member.id] = { ...member, level };
+      shops[member.id] = {
+        ...member,
+        level,
+        stock: trimStockToCapacity(member.storeTypeId, member.stock, level),
+      };
     }
   }
   return shops;

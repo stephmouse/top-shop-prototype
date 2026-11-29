@@ -138,7 +138,7 @@ export function handleBuyRivalItems(state: GameState, itemIds: string[]): GameSt
   const itemDisplayName = getShopItemDisplayName(shop, item, state.players);
   const cbRoll = nextRandom(seed);
   seed = cbRoll.nextSeed;
-  if (cbRoll.value < item.cashbackChance) {
+  if (state.debugGuaranteedCashback || cbRoll.value < item.cashbackChance) {
     cashbackRefund = grossPaid * 2;
     refundedItemNames.push(itemDisplayName);
   }

@@ -1,7 +1,7 @@
 import { PENCIL_FACES } from '../config/balance';
 import type { GameAction } from '../engine/actions';
 import { getActivePlayer } from '../engine/helpers';
-import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
+import { formatRoundsLabel, formatTimedWindowEndpoint, getTimedWindowRoundsLeft } from '../engine/timedEffects';
 import type { GameState, PencilFace } from '../engine/types';
 import { setLabelWithKbd } from './choiceUi';
 import { getContrastInk } from './hudView';
@@ -183,14 +183,15 @@ export function renderPencilPanel(
 
   if (active.pencilWindow && pencilMode !== 'normal') {
     const rd = getTimedWindowRoundsLeft(state, active.pencilWindow);
+    const roundsText = formatRoundsLabel(rd);
     const badge = Object.assign(document.createElement('div'), { className: 'pencil-mode-badge' });
     badge.dataset.pencilMode = pencilMode;
     badge.textContent =
       pencilMode === 'slow'
-        ? `Slow Pencil (${rd} rd) · Instant Stop`
+        ? `Slow Pencil (${roundsText}) · Instant Stop`
         : pencilMode === 'ones_twos'
-          ? `Curse: 1 & 2 Only (${rd} rd)`
-          : `Curse: ★ E Only (${rd} rd)`;
+          ? `Curse: 1 & 2 Only (${roundsText})`
+          : `Curse: ★ E Only (${roundsText})`;
     badge.title = formatTimedWindowEndpoint(state, active.pencilWindow, 'Ends');
     stage.appendChild(badge);
   }

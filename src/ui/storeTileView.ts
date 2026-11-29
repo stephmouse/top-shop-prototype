@@ -13,6 +13,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export interface TileContent {
   name: string;
   stats?: string;
+  statsPrefix?: string;
+  priceDisplay?: {
+    price: number;
+    originalPrice?: number;
+    suffix?: string;
+  };
   statsTooltip?: string;
   iconId: StoreIconId;
   category?: StoreVisualCategory;
@@ -229,7 +235,9 @@ export function formatTileContent(
       const doubleMult = owner && owner.doublePriceWindow ? 2 : 1;
       const mult = (state.globalSale?.priceMultiplier ?? 1) * doubleMult;
       const minPrice = getCheapestItemPrice(shop, mult);
-      const priceStr = minPrice !== null ? `$${minPrice}${doubleMult > 1 ? '×2' : ''}` : 'EMPTY';
+      const origMinPrice = state.globalSale ? getCheapestItemPrice(shop, doubleMult) : null;
+      const suffix = doubleMult > 1 ? '×2' : '';
+      const priceStr = minPrice !== null ? `$${minPrice}${suffix}` : 'EMPTY';
       const vis = getShopDisplayVisual(shop, state.players, syncedSignatures);
       const displayName = getShopDisplayName(shop, state.players, syncedSignatures);
       const closedRounds = getTimedWindowRoundsLeft(state, shop.closedWindow);
@@ -239,6 +247,16 @@ export function formatTileContent(
       return {
         name: vis.isSignature ? `★ ${displayName}` : displayName,
         stats: `L${shop.level} · ${total}/${cap} · ${priceStr}`,
+        ...(minPrice !== null
+          ? {
+              statsPrefix: `L${shop.level} · ${total}/${cap} · `,
+              priceDisplay: {
+                price: minPrice,
+                ...(origMinPrice !== null && origMinPrice > minPrice ? { originalPrice: origMinPrice } : {}),
+                ...(suffix ? { suffix } : {}),
+              },
+            }
+          : {}),
         iconId: vis.iconId,
         category: vis.category,
         accent: vis.accent,

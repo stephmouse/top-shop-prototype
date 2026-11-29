@@ -86,6 +86,16 @@ export function debugOpenBankMenu(state: GameState): GameState {
   };
 }
 
+/** Toggles 100% Cash Back on rival purchases for local/host debugging. */
+export function debugToggleGuaranteedCashback(state: GameState): GameState {
+  const next = !state.debugGuaranteedCashback;
+  return {
+    ...state,
+    debugGuaranteedCashback: next,
+    log: appendLog(state, `[DEBUG] Guaranteed Cash Back ${next ? 'ENABLED' : 'DISABLED'}.`),
+  };
+}
+
 /** Opens EVENT_PICK immediately with the requested Event card revealed in slot 0. */
 export function debugTriggerEventCard(state: GameState, cardId: string): GameState {
   const card = EVENT_CARDS.find((c) => c.id === cardId) ?? EVENT_CARDS[0]!;

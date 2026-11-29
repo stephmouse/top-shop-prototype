@@ -59,6 +59,17 @@ export function resolveEscalatorExit(
   return { targetTileId: link.targetTileId, exitHorizontalDir: link.exitHorizontalDir };
 }
 
+/** Retail price before any active Global Sale discount (still reflects owner 2× Store Prices). */
+export function getPreSaleItemRetailPrice(
+  state: GameState,
+  item: ItemDef,
+  shopOwnerId?: string | null
+): number {
+  const owner = shopOwnerId ? state.players.find((p) => p.id === shopOwnerId) : undefined;
+  const ownerMult = owner && owner.doublePriceWindow ? 2 : 1;
+  return Math.max(1, Math.round(item.retailPrice * ownerMult));
+}
+
 export function getEffectiveItemRetailPrice(
   state: GameState,
   item: ItemDef,
