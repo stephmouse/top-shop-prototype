@@ -1,6 +1,6 @@
 # Top Shop Prototype
 
-**[▶ Play Live in Your Browser](https://stephmouse.github.io/top-shop-prototype/)** · **[📦 Releases & Version History](https://github.com/stephmouse/top-shop-prototype/releases)** · **[🗺️ Roadmap](ROADMAP.md)** · **[🏗️ Architecture](ARCHITECTURE.md)**
+**[▶ Play Live in Your Browser](https://stephmouse.github.io/top-shop-prototype/)** · **[📦 Releases & Version History](https://github.com/stephmouse/top-shop-prototype/releases)** · **[🗺️ Roadmap](ROADMAP.md)** · **[🏗️ Architecture](ARCHITECTURE.md)** · **[🤝 Contributing](CONTRIBUTING.md)**
 
 An unofficial, browser-based TypeScript & Vite fan recreation of the PlayStation board and store-management game ***Board Game: Top Shop*** (originally released in Japan as ***Tenant Wars***, US release `SLUS-013.33`).
 
@@ -73,7 +73,7 @@ On the **Start Hub**, customize your standee, name, and shoes, then choose:
 
 ## Contributing & Local Development
 
-Contributions, playtest reports, bug fixes, and PRs are welcome! Look at [ROADMAP.md](ROADMAP.md) for current milestones and future ideas (such as richer 2D canvas visuals).
+Contributions, playtest reports, bug fixes, and PRs are welcome! Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for development guidelines, our pre-`1.0.0` code review & file stability guide, and the PR checklist, or check **[ROADMAP.md](ROADMAP.md)** for future ideas.
 
 ### Commands
 ```bash
