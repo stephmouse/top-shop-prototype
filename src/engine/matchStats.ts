@@ -9,8 +9,30 @@ export interface AssetHistorySnapshot {
   isFinal?: boolean;
 }
 
+export const MIN_ROLLERCOASTER_DROP_DOLLARS = 1000;
+
+export function isBetterDrawdown(
+  candDrop: number,
+  candPeak: number,
+  curDrop: number,
+  curPeak: number
+): boolean {
+  if (candDrop <= 0 || candPeak <= 0) return false;
+  if (curDrop <= 0 || curPeak <= 0) return true;
+  const candQual = candDrop >= MIN_ROLLERCOASTER_DROP_DOLLARS;
+  const curQual = curDrop >= MIN_ROLLERCOASTER_DROP_DOLLARS;
+  if (candQual !== curQual) return candQual;
+  const candRatio = candDrop / candPeak;
+  const curRatio = curDrop / curPeak;
+  if (candRatio !== curRatio) return candRatio > curRatio;
+  return candDrop > curDrop;
+}
+
 export interface PlayerMatchStats {
   peakNetWorth: number;
+  lowestNetWorth?: number;
+  maxDrawdown?: number;
+  maxDrawdownPeak?: number;
   salesRevenue: number;
   itemsSold: number;
   shoppingSpent: number;
@@ -88,7 +110,10 @@ export function createEmptyPlayerMatchStats(startingCash = 0): PlayerMatchStats 
 export function createInitialMatchStats(players: Player[]): Record<string, Partial<PlayerMatchStats>> {
   const result: Record<string, Partial<PlayerMatchStats>> = {};
   for (const player of players) {
-    result[player.id] = player.cash !== 0 ? { peakNetWorth: player.cash } : {};
+    result[player.id] =
+      player.cash !== 0
+        ? { peakNetWorth: player.cash, lowestNetWorth: player.cash }
+        : { lowestNetWorth: 0 };
   }
   return result;
 }
@@ -102,7 +127,11 @@ export function getPlayerMatchStats(state: GameState, playerId: string): PlayerM
 function compactStats(full: PlayerMatchStats): Partial<PlayerMatchStats> {
   const out: Partial<PlayerMatchStats> = {};
   for (const key of Object.keys(full) as Array<keyof PlayerMatchStats>) {
-    if (full[key] !== 0) out[key] = full[key];
+    if (key === 'lowestNetWorth') {
+      if (full.lowestNetWorth !== undefined) out.lowestNetWorth = full.lowestNetWorth;
+    } else if (full[key] !== 0) {
+      out[key] = full[key];
+    }
   }
   return out;
 }
@@ -111,9 +140,19 @@ function applyStatDeltas(current: PlayerMatchStats, deltas: Partial<PlayerMatchS
   const next: PlayerMatchStats = { ...current };
   for (const key of Object.keys(deltas) as Array<keyof PlayerMatchStats>) {
     const delta = deltas[key];
-    if (delta === undefined || delta === 0) continue;
+    if (delta === undefined) continue;
+    if (key === 'lowestNetWorth') {
+      next.lowestNetWorth =
+        current.lowestNetWorth === undefined ? delta : Math.min(current.lowestNetWorth, delta);
+      continue;
+    }
+    if (delta === 0) continue;
     if (key === 'peakNetWorth') {
       next.peakNetWorth = Math.max(current.peakNetWorth, delta);
+    } else if (key === 'maxDrawdown') {
+      next.maxDrawdown = Math.max(current.maxDrawdown ?? 0, delta);
+    } else if (key === 'maxDrawdownPeak') {
+      next.maxDrawdownPeak = delta;
     } else {
       next[key] = Math.max(0, current[key] + delta);
     }
@@ -173,9 +212,28 @@ export function syncPeakNetWorth(state: GameState): GameState {
   for (const player of state.players) {
     const nw = computePlayerNetWorth(state, player.id);
     const cur = getPlayerMatchStats(state, player.id);
-    if (nw > cur.peakNetWorth) {
+    const nextPeak = Math.max(cur.peakNetWorth, nw);
+    const nextLow = cur.lowestNetWorth === undefined ? nw : Math.min(cur.lowestNetWorth, nw);
+    const dd = Math.max(0, nextPeak - nw);
+    const curDd = cur.maxDrawdown ?? 0;
+    const curDdPeak = cur.maxDrawdownPeak ?? 0;
+    const betterDd = isBetterDrawdown(dd, nextPeak, curDd, curDdPeak);
+    const nextMaxDrawdown = betterDd ? dd : curDd;
+    const nextMaxDrawdownPeak = betterDd ? nextPeak : curDdPeak;
+    if (
+      nextPeak !== cur.peakNetWorth ||
+      nextLow !== cur.lowestNetWorth ||
+      nextMaxDrawdown !== curDd ||
+      nextMaxDrawdownPeak !== curDdPeak
+    ) {
       nextStats ??= { ...(state.matchStats ?? {}) };
-      nextStats[player.id] = compactStats({ ...cur, peakNetWorth: nw });
+      nextStats[player.id] = compactStats({
+        ...cur,
+        peakNetWorth: nextPeak,
+        lowestNetWorth: nextLow,
+        maxDrawdown: nextMaxDrawdown,
+        maxDrawdownPeak: nextMaxDrawdownPeak,
+      });
     }
   }
   return nextStats ? { ...state, matchStats: nextStats } : state;

@@ -1,5 +1,9 @@
 import { computePlayerNetWorth } from '../engine/helpers';
-import { getPlayerMatchStats } from '../engine/matchStats';
+import {
+  getPlayerMatchStats,
+  isBetterDrawdown,
+  MIN_ROLLERCOASTER_DROP_DOLLARS,
+} from '../engine/matchStats';
 import type { PlayerMatchStats } from '../engine/matchStats';
 import { rankPlayersForStandings } from '../engine/turn';
 import type { GameState, Player } from '../engine/types';
@@ -45,6 +49,10 @@ const TIER_B = 1.0;
 const TIER_C = 0.75;
 const SAME_CATEGORY_PENALTY = 0.8;
 const OUTLIER_LEAD_THRESHOLD = 0.35;
+const MIN_ROLLERCOASTER_DROP_PCT = 0.3;
+const COMEBACK_DIP_MAX_RATIO = 0.5;
+const COMEBACK_RECOVERY_MIN_RATIO = 1.25;
+const COMEBACK_FINISH_MIN_PEAK_RATIO = 0.8;
 
 interface AwardSpec {
   id: string;
@@ -56,7 +64,111 @@ interface AwardSpec {
   minNotable: number;
   score: (stats: PlayerMatchStats, player: Player, state: GameState) => number;
   tiebreak?: (stats: PlayerMatchStats, player: Player, state: GameState) => number;
-  formatValue: (score: number, leaderStats: PlayerMatchStats, leaderPlayer: Player) => string;
+  formatValue: (score: number, leaderStats: PlayerMatchStats, leaderPlayer: Player, state: GameState) => string;
+}
+
+const MUTUALLY_EXCLUSIVE_AWARDS: ReadonlyArray<readonly [string, string]> = [
+  ['comeback_kid', 'rollercoaster'],
+];
+
+function conflictsWithPicked(candidateId: string, picked: EvaluatedCandidate[]): boolean {
+  return picked.some((existing) =>
+    MUTUALLY_EXCLUSIVE_AWARDS.some(
+      ([a, b]) =>
+        (existing.spec.id === a && candidateId === b) ||
+        (existing.spec.id === b && candidateId === a)
+    )
+  );
+}
+
+function getPlayerPeakNetWorth(stats: PlayerMatchStats, playerId: string, state: GameState): number {
+  let peak = Math.max(computePlayerNetWorth(state, playerId), stats.peakNetWorth);
+  for (const snap of state.assetHistory ?? []) {
+    const snapNw = snap.netWorthByPlayer[playerId];
+    if (typeof snapNw === 'number' && Number.isFinite(snapNw)) {
+      peak = Math.max(peak, snapNw);
+    }
+  }
+  return peak;
+}
+
+function computeBestDrawdown(
+  stats: PlayerMatchStats,
+  playerId: string,
+  state: GameState
+): { drop: number; peak: number; pct: number } {
+  const finalNw = computePlayerNetWorth(state, playerId);
+  let bestDrop = 0;
+  let bestPeak = 0;
+
+  const consider = (drop: number, peak: number) => {
+    if (isBetterDrawdown(drop, peak, bestDrop, bestPeak)) {
+      bestDrop = drop;
+      bestPeak = peak;
+    }
+  };
+
+  if (typeof stats.maxDrawdown === 'number' && stats.maxDrawdown > 0) {
+    consider(stats.maxDrawdown, stats.maxDrawdownPeak ?? stats.peakNetWorth);
+  }
+  consider(stats.peakNetWorth - finalNw, stats.peakNetWorth);
+
+  let runningPeak: number | null = null;
+  for (const snap of state.assetHistory ?? []) {
+    const snapNw = snap.netWorthByPlayer[playerId];
+    if (typeof snapNw !== 'number' || !Number.isFinite(snapNw)) continue;
+    runningPeak = runningPeak === null ? snapNw : Math.max(runningPeak, snapNw);
+    consider(runningPeak - snapNw, runningPeak);
+  }
+  if (runningPeak !== null) {
+    consider(runningPeak - finalNw, runningPeak);
+  }
+
+  return {
+    drop: bestDrop,
+    peak: bestPeak,
+    pct: bestPeak > 0 ? bestDrop / bestPeak : 0,
+  };
+}
+
+function computeRollercoasterScore(
+  stats: PlayerMatchStats,
+  playerId: string,
+  state: GameState
+): number {
+  const best = computeBestDrawdown(stats, playerId, state);
+  if (best.drop < MIN_ROLLERCOASTER_DROP_DOLLARS || best.pct < MIN_ROLLERCOASTER_DROP_PCT) {
+    return 0;
+  }
+  return Math.round(best.pct * 100);
+}
+
+function getPlayerLowestNetWorth(stats: PlayerMatchStats, playerId: string, state: GameState): number {
+  let lowest = computePlayerNetWorth(state, playerId);
+  if (typeof stats.lowestNetWorth === 'number' && Number.isFinite(stats.lowestNetWorth)) {
+    lowest = Math.min(lowest, stats.lowestNetWorth);
+  }
+  for (const snap of state.assetHistory ?? []) {
+    const snapNw = snap.netWorthByPlayer[playerId];
+    if (typeof snapNw === 'number' && Number.isFinite(snapNw)) {
+      lowest = Math.min(lowest, snapNw);
+    }
+  }
+  return lowest;
+}
+
+function computeComebackScore(stats: PlayerMatchStats, player: Player, state: GameState): number {
+  if (player.isBankrupt) return 0;
+  const starting = state.config.startingCash;
+  const deepDipThreshold = starting > 0 ? Math.floor(starting * COMEBACK_DIP_MAX_RATIO) : -500;
+  const recoveryFloor = starting > 0 ? Math.ceil(starting * COMEBACK_RECOVERY_MIN_RATIO) : 1000;
+  const lowest = getPlayerLowestNetWorth(stats, player.id, state);
+  const finalNw = computePlayerNetWorth(state, player.id);
+  const peak = getPlayerPeakNetWorth(stats, player.id, state);
+  if (lowest > deepDipThreshold) return 0;
+  if (finalNw < recoveryFloor) return 0;
+  if (finalNw < Math.floor(peak * COMEBACK_FINISH_MIN_PEAK_RATIO)) return 0;
+  return Math.max(0, finalNw - lowest);
 }
 
 function getEarliestBankruptTurn(state: GameState): number {
@@ -116,48 +228,50 @@ const AWARD_SPECS: readonly AwardSpec[] = [
     formatValue: (v) => `${v} item${v === 1 ? '' : 's'}`,
   },
   {
+    id: 'comeback_kid',
+    icon: '📈',
+    title: 'Comeback Kid',
+    subtitle: 'Biggest rally after dipping way under starting assets',
+    category: 'luck',
+    tierWeight: TIER_A,
+    minNotable: 1500,
+    score: (s, p, state) => computeComebackScore(s, p, state),
+    formatValue: (v, st, p, state) =>
+      `+${formatDollars(v)} (low ${formatDollars(getPlayerLowestNetWorth(st, p.id, state))})`,
+  },
+  {
     id: 'rollercoaster',
     icon: '📉',
     title: 'Rollercoaster',
-    subtitle: 'Biggest drop from peak assets',
+    subtitle: 'Biggest percentage drop from a peak',
     category: 'misfortune',
     tierWeight: TIER_A,
-    minNotable: 500,
-    score: (s, p, state) => Math.max(0, s.peakNetWorth - computePlayerNetWorth(state, p.id)),
-    formatValue: (v) => `-${formatDollars(v)}`,
-  },
-  {
-    id: 'hostile_takeover',
-    icon: '🦈',
-    title: 'Hostile Takeover',
-    subtitle: 'Most rival buyouts made',
-    category: 'aggression',
-    tierWeight: TIER_A,
-    minNotable: 1,
-    score: (s) => s.buyoutsMade,
-    formatValue: (v) => `${v} buyout${v === 1 ? '' : 's'}`,
-  },
-  {
-    id: 'store_bandit',
-    icon: '🏴‍☠️',
-    title: 'Store Bandit',
-    subtitle: 'Most rival stores captured',
-    category: 'aggression',
-    tierWeight: TIER_A,
-    minNotable: 1,
-    score: (s) => s.shopsStolen,
-    formatValue: (v) => `${v} stolen`,
+    minNotable: 35,
+    score: (s, p, state) => computeRollercoasterScore(s, p.id, state),
+    tiebreak: (s, p, state) => computeBestDrawdown(s, p.id, state).drop,
+    formatValue: (v, st, p, state) => `-${formatDollars(computeBestDrawdown(st, p.id, state).drop)} (-${v}%)`,
   },
   {
     id: 'public_enemy',
-    icon: '🎯',
+    icon: '🏴‍☠️',
     title: 'Public Enemy #1',
-    subtitle: 'Most stores bought out, closed, or stolen',
+    subtitle: 'Most rival stores bought out, closed, or stolen',
+    category: 'aggression',
+    tierWeight: TIER_A,
+    minNotable: 1,
+    score: (s) => s.buyoutsMade + s.rivalShopsClosed + s.shopsStolen,
+    formatValue: (v) => `${v} store${v === 1 ? '' : 's'}`,
+  },
+  {
+    id: 'punching_bag',
+    icon: '🥊',
+    title: 'Punching Bag',
+    subtitle: 'Lost the most stores to rivals',
     category: 'misfortune',
     tierWeight: TIER_A,
     minNotable: 2,
     score: (s) => s.timesBoughtOut + s.shopsClosedByRivals + s.shopsLostToTheft,
-    formatValue: (v) => `${v} hit${v === 1 ? '' : 's'}`,
+    formatValue: (v) => `${v} lost`,
   },
   {
     id: 'fire_sale_survivor',
@@ -354,7 +468,7 @@ function evaluateAwardCandidates(state: GameState): EvaluatedCandidate[] {
       spec,
       orderIdx,
       winnerIds: winners.map((w) => w.player.id),
-      valueLabel: spec.formatValue(bestScore, leadWinner.stats, leadWinner.player),
+      valueLabel: spec.formatValue(bestScore, leadWinner.stats, leadWinner.player, state),
       isTied,
       isTrueOutlier,
       priorityScore,
@@ -441,7 +555,7 @@ export function computePlayerAwards(state: GameState): PlayerAwardsColumn[] {
     for (const { candidate } of bonusPool) {
       const winnerId = candidate.winnerIds[0]!;
       const list = pickedByPlayer.get(winnerId)!;
-      if (list.length < maxPerPlayer) {
+      if (list.length < maxPerPlayer && !conflictsWithPicked(candidate.spec.id, list)) {
         list.push(candidate);
         usedIds.add(candidate.spec.id);
       }

@@ -2,6 +2,7 @@
 .victory-modal {
   width: min(960px, 96vw);
   max-height: 92vh;
+  max-height: 92dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -28,16 +29,21 @@
 }
 
 .victory-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding-right: 4px;
+}
+
+.victory-body > * {
+  flex: 0 0 auto;
 }
 
 .victory-body > *,
@@ -54,7 +60,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
-  padding: 16px 18px;
+  padding: 20px 18px 16px;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--winner-color, #facc15) 55%, var(--border));
   background: radial-gradient(circle at 20% 25%, rgba(250, 204, 21, 0.16), var(--surface-card) 68%);

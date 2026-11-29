@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { getPlayerMatchStats } from '../src/engine/matchStats';
+import { getPlayerMatchStats, syncPeakNetWorth } from '../src/engine/matchStats';
 import { createInitialGameState } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
-import { computePlayerAwards } from '../src/ui/victoryAwards';
+import { computeMatchAwards, computePlayerAwards } from '../src/ui/victoryAwards';
 import { selectChartXTickIndices } from '../src/ui/victoryChart';
 
 function makeState(names: string[]): GameState {
@@ -60,7 +60,7 @@ describe('computePlayerAwards', () => {
     expect(cols[1]!.awards.map((a) => a.id)).toEqual(['mall_walker']);
     // Carol earns 2 awards across Aggression + Shopping
     expect(cols[2]!.awards).toHaveLength(2);
-    expect(cols[2]!.awards.map((a) => a.id)).toContain('hostile_takeover');
+    expect(cols[2]!.awards.map((a) => a.id)).toContain('public_enemy');
     expect(cols[2]!.awards.map((a) => a.id)).toContain('shopaholic');
   });
 
@@ -138,6 +138,186 @@ describe('computePlayerAwards', () => {
     expect(byId.get('p_2')![0]).toMatchObject({ id: 'ghost_of_the_mall', isFallback: true });
     expect(byId.get('p_3')![0]).toMatchObject({ id: 'gone_too_soon', valueLabel: 'Turn 4' });
     expect(byId.get('p_4')![0]).toMatchObject({ id: 'ghost_of_the_mall', isFallback: true });
+  });
+
+  it('awards Public Enemy #1 to the top aggressor (buyouts + closed + stolen) and Punching Bag to the targeted victim', () => {
+    let state = makeState(['Alice', 'Bob', 'Carol']);
+    state = {
+      ...state,
+      players: state.players.map((p, idx) =>
+        idx === 0 ? { ...p, cash: 7000 } : idx === 1 ? { ...p, cash: 5000 } : { ...p, cash: 3500 }
+      ),
+      matchStats: {
+        p_1: {
+          ...getPlayerMatchStats(state, 'p_1'),
+          buyoutsMade: 1,
+          rivalShopsClosed: 2,
+          shopsStolen: 1,
+        },
+        p_2: {
+          ...getPlayerMatchStats(state, 'p_2'),
+          timesBoughtOut: 1,
+          shopsClosedByRivals: 1,
+          shopsLostToTheft: 1,
+        },
+        p_3: {
+          ...getPlayerMatchStats(state, 'p_3'),
+          buyoutsMade: 1,
+        },
+      },
+    };
+
+    const matchAwards = computeMatchAwards(state);
+    expect(matchAwards.find((a) => a.id === 'public_enemy')).toMatchObject({
+      title: 'Public Enemy #1',
+      winnerIds: ['p_1'],
+      valueLabel: '4 stores',
+    });
+    expect(matchAwards.find((a) => a.id === 'punching_bag')).toMatchObject({
+      title: 'Punching Bag',
+      winnerIds: ['p_2'],
+      valueLabel: '3 lost',
+    });
+  });
+
+  it('requires a deep slump under starting assets for Comeback Kid and keeps it mutually exclusive with Rollercoaster', () => {
+    let state = makeState(['Alice', 'Bob', 'Carol']);
+    // Starting cash = 3000 -> deep dip threshold = 1500.
+    // Alice dipped only to 2000 (too shallow, disqualified even though ending at 6500).
+    // Bob dipped to 1200, rebounded to 5400 -> eligible (+4200 comeback).
+    // Carol dipped to 1000, ended still at 2800 (below startingCash, disqualified).
+    state = {
+      ...state,
+      players: state.players.map((p, idx) =>
+        idx === 0 ? { ...p, cash: 6500 } : idx === 1 ? { ...p, cash: 5400 } : { ...p, cash: 2800 }
+      ),
+      matchStats: {
+        p_1: { ...getPlayerMatchStats(state, 'p_1'), lowestNetWorth: 2000, peakNetWorth: 6500 },
+        p_2: { ...getPlayerMatchStats(state, 'p_2'), lowestNetWorth: 1200, peakNetWorth: 5400 },
+        p_3: { ...getPlayerMatchStats(state, 'p_3'), lowestNetWorth: 1000, peakNetWorth: 3000 },
+      },
+    };
+
+    const awards = computeMatchAwards(state);
+    expect(awards.find((a) => a.id === 'comeback_kid')).toMatchObject({
+      title: 'Comeback Kid',
+      winnerIds: ['p_2'],
+      valueLabel: '+$4,200 (low $1,200)',
+    });
+
+    // Mutual exclusivity: a player who genuinely qualifies for BOTH Comeback Kid ($6k -> $1k -> $8k)
+    // and Rollercoaster ($5,000 drawdown) cannot hold both.
+    const bothLeaderState = {
+      ...state,
+      players: state.players.map((p, idx) =>
+        idx === 0 ? { ...p, cash: 8000 } : { ...p, cash: 3000 }
+      ),
+      matchStats: {
+        p_1: {
+          ...getPlayerMatchStats(state, 'p_1'),
+          lowestNetWorth: 1000,
+          peakNetWorth: 8000,
+          maxDrawdown: 5000,
+          maxDrawdownPeak: 6000,
+        },
+        p_2: { ...getPlayerMatchStats(state, 'p_2'), lowestNetWorth: 3000, peakNetWorth: 3000 },
+        p_3: { ...getPlayerMatchStats(state, 'p_3'), lowestNetWorth: 3000, peakNetWorth: 3000 },
+      },
+    };
+    const p1Awards = computePlayerAwards(bothLeaderState).find((c) => c.playerId === 'p_1')!.awards;
+    const p1Ids = p1Awards.map((a) => a.id);
+    expect(p1Ids.includes('comeback_kid') || p1Ids.includes('rollercoaster')).toBe(true);
+    expect(p1Ids.includes('comeback_kid') && p1Ids.includes('rollercoaster')).toBe(false);
+  });
+
+  it('tracks chronological order for Rollercoaster maxDrawdown and Comeback Kid eligibility', () => {
+    // 1. High -> Low -> Middling ($3000 -> $8000 -> $1000 -> $4500):
+    // Rollercoaster captures the full $7000 crash (-88%); Comeback Kid is disqualified (< 80% of $8000 peak).
+    const state = makeState(['Alice', 'Bob', 'Carol']);
+    const step = (s: GameState, p1Cash: number) =>
+      syncPeakNetWorth({
+        ...s,
+        players: s.players.map((p, idx) => (idx === 0 ? { ...p, cash: p1Cash } : p)),
+      });
+
+    let middling = step(state, 8000);
+    middling = step(middling, 1000);
+    middling = step(middling, 4500);
+    expect(getPlayerMatchStats(middling, 'p_1').maxDrawdown).toBe(7000);
+    expect(getPlayerMatchStats(middling, 'p_1').maxDrawdownPeak).toBe(8000);
+
+    const middlingAwards = computeMatchAwards(middling);
+    expect(middlingAwards.find((a) => a.id === 'rollercoaster')).toMatchObject({
+      winnerIds: ['p_1'],
+      valueLabel: '-$7,000 (-88%)',
+    });
+    expect(middlingAwards.find((a) => a.id === 'comeback_kid')).toBeUndefined();
+
+    // 2. Low -> High ($3000 -> $1000 -> $8000):
+    // Drawdown is only $2000 ($3000 -> $1000), NOT $7000, because the $8000 peak happened AFTER the low.
+    let pureComeback = step(state, 1000);
+    pureComeback = step(pureComeback, 8000);
+    expect(getPlayerMatchStats(pureComeback, 'p_1').maxDrawdown).toBe(2000);
+
+    const comebackAwards = computeMatchAwards(pureComeback);
+    expect(comebackAwards.find((a) => a.id === 'comeback_kid')).toMatchObject({
+      winnerIds: ['p_1'],
+      valueLabel: '+$7,000 (low $1,000)',
+    });
+  });
+
+  it('rejects minor relative drops on big empires and weak recoveries for Comeback Kid', () => {
+    const state = makeState(['Alice', 'Bob', 'Carol']);
+    const step = (s: GameState, idx: number, cash: number) =>
+      syncPeakNetWorth({
+        ...s,
+        players: s.players.map((p, i) => (i === idx ? { ...p, cash } : p)),
+      });
+
+    // 1. Alice hits $16,094 and drops to $14,294 (-$1,800, only ~11.2%): must NOT qualify for Rollercoaster.
+    let minorDrop = step(state, 0, 16094);
+    minorDrop = step(minorDrop, 0, 14294);
+    expect(computeMatchAwards(minorDrop).find((a) => a.id === 'rollercoaster')).toBeUndefined();
+
+    // 2. Bob dips to $1,200 on $3,000 start and only crawls back to $3,200 (< 125% = $3,750): no Comeback Kid.
+    let weakRecovery = step(state, 1, 1200);
+    weakRecovery = step(weakRecovery, 1, 3200);
+    expect(computeMatchAwards(weakRecovery).find((a) => a.id === 'comeback_kid')).toBeUndefined();
+
+    // 3. Carol suffers a 45% mid-game crash ($4,000 -> $2,200) before climbing to $20,000 -> $18,000 (10%):
+    // Rollercoaster should preserve the significant 45% crash over the later 10% blip.
+    let crashThenDip = step(state, 2, 4000);
+    crashThenDip = step(crashThenDip, 2, 2200);
+    crashThenDip = step(crashThenDip, 2, 20000);
+    crashThenDip = step(crashThenDip, 2, 18000);
+    expect(computeMatchAwards(crashThenDip).find((a) => a.id === 'rollercoaster')).toMatchObject({
+      winnerIds: ['p_3'],
+      valueLabel: '-$1,800 (-45%)',
+    });
+  });
+
+  it('tracks lowestNetWorth across zero and negative values in syncPeakNetWorth', () => {
+    let state = makeState(['Alice', 'Bob']);
+    expect(getPlayerMatchStats(state, 'p_1').lowestNetWorth).toBe(3000);
+
+    state = syncPeakNetWorth({
+      ...state,
+      players: state.players.map((p, idx) => (idx === 0 ? { ...p, cash: 0 } : p)),
+    });
+    expect(getPlayerMatchStats(state, 'p_1').lowestNetWorth).toBe(0);
+
+    state = syncPeakNetWorth({
+      ...state,
+      players: state.players.map((p, idx) => (idx === 0 ? { ...p, cash: -450 } : p)),
+    });
+    expect(getPlayerMatchStats(state, 'p_1').lowestNetWorth).toBe(-450);
+
+    state = syncPeakNetWorth({
+      ...state,
+      players: state.players.map((p, idx) => (idx === 0 ? { ...p, cash: 5200 } : p)),
+    });
+    expect(getPlayerMatchStats(state, 'p_1').lowestNetWorth).toBe(-450);
+    expect(getPlayerMatchStats(state, 'p_1').peakNetWorth).toBe(5200);
   });
 });
 
