@@ -56,7 +56,7 @@ Host-authoritative star topology built on `PeerJS` (`WebRTC` data channels):
 - **`session.ts` & `guestTransport.ts`** — PeerJS host/guest lifecycle, `?room=` invite codes, reconnect handling, live 3D pencil spin broadcasts, and turn pings.
 - **`wireState.ts`, `avatarSync.ts`, `signatureSync.ts`** — Strips mid-game stats/history from per-turn `STATE_SYNC` packets (restoring them on `GAME_OVER`), and syncs custom images/standees and Signature Store specs out-of-band.
 
-### 5. DOM Rendering, Input, Audio & Modals — `src/ui/` + `src/styles.css`
+### 5. DOM Rendering, Input, Audio & Modals — `src/ui/` + `src/styles/`
 - **Orchestration & Diff-Driven FX:** `gameRenderer.ts` coordinates HUD, board, action panel, and log renders, passing `(prevState, nextState)` to `stateDiff.ts` to drive `fxOverlay.ts` popups/animations and `soundFx.ts` / `walkSoundFx.ts` retro Web Audio SFX identically for local and remote turns.
 - **Board & Map Overlays:** `boardView.ts` + `storeTileView.ts` + `routeOverlay.ts`. Note that `boardView.ts` constructs the CSS Grid stage once per map load and patches tile classes/tokens in place so CSS transitions and hover previews never flicker.
 - **Action Panels & Keyboard Navigation:** `actionPanel.ts` delegates to phase panels (`pencilView.ts`, `shopPanel.ts`, `deliverPanel.ts`, `bankPanel.ts`, `eventPanel.ts`, `shoesPanel.ts`) using shared controls (`choiceUi.ts`). `keyboard.ts` + `spatialNav.ts` provide movement holds, `1–9`/`0/S`/`Q`/`U`/`Esc` shortcuts, universal `Space`/`Enter` primary confirm, and 2D row-aware arrow navigation.
@@ -89,6 +89,6 @@ Host-authoritative star topology built on `PeerJS` (`WebRTC` data channels):
 ## Key Conventions & Things to Know Upfront
 - **Pure-Node Test Environment (`tests/`):** Vitest runs in Node **without `jsdom`**. Keep pure logic (engine transitions, spatial navigation math, award selection, chart tick spacing, theme token math) cleanly separated from DOM manipulation so it stays trivial to unit test.
 - **Persistent vs. Rebuilt UI Regions:** `boardView.ts` patches existing DOM tiles/tokens in-place per stage; `actionPanel.ts` rebuilds its body per state change. Keep any ephemeral per-screen UI state inside the panel's own closure or external helpers like `boardPickState.ts`.
-- **Single Stylesheet:** All CSS currently lives in `src/styles.css` (theme variables derive dynamically onto `:root` via `themeConfig.ts`).
+- **Modular Stylesheets (`src/styles.css` + `src/styles/*.css`):** `src/styles.css` serves as an ordered `@import` barrel over 16 focused feature stylesheets (`base`, `board`, `tiles`, `hud`, `panels`, `pencil`, `modals`, `fx`, `avatar-studio`, `calendar`, `home-and-inspector`, `mobile`, `choices`, `victory`, `debug`, `themes`), preserving cascade order while theme variables derive dynamically onto `:root` via `themeConfig.ts`.
 - **Multiplayer Credential Privacy:** Never log, broadcast, or display `clientToken` or PeerJS `peerId` values in `RoomRoster` or UI state; always use `guest_N`.
 - **Windows PowerShell:** Use `npm.cmd test` and `npm.cmd run build` if script execution policy blocks `npm.ps1`.

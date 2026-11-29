@@ -1,0 +1,331 @@
+.choice-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice-prompt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.choice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  text-align: left;
+}
+
+.choice-btn-label {
+  flex: 1 1 auto;
+}
+
+.choice-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--keycap-bg);
+  border: 1px solid var(--keycap-border);
+  color: var(--keycap-ink);
+  flex-shrink: 0;
+}
+
+button.primary .choice-keycap,
+.rival-item-card.is-selected .choice-keycap {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.rival-item-card .choice-keycap {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}
+
+html[data-keybinds="false"] .choice-keycap:not(.howto-kbd-cap),
+html[data-keybinds="false"] .kbd-hint,
+html[data-keybinds="false"] .topbar-hint {
+  display: none;
+}
+
+.shoes-panel {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.shoes-slots-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.shoes-slot-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-deep);
+}
+
+.shoes-slot-card.is-filled {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.shoes-slot-card.is-empty {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+.shoes-slot-card.is-next {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.shoes-slot-meta {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.shoes-slot-index {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.shoes-slot-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shoes-slot-preview {
+  padding: 2px 6px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.shoes-options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.shoes-options-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shoes-option-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-mid);
+}
+
+.shoes-option-card.is-primary {
+  border-color: var(--accent);
+}
+
+.shoes-option-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.shoes-option-desc {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.shoes-option-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.shoes-option-controls .setup-select {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+
+.shoes-slot-static,
+.shoes-arrow {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.shoes-or-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+@media (max-width: 720px) {
+  .shoes-options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shoes-or-divider {
+    padding: 2px 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .shoes-slots-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.event-card-btn {
+  position: relative;
+}
+
+.event-card-btn .choice-keycap {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+}
+
+.choice-btn.is-board-hovered,
+[data-shop-id].is-board-hovered,
+button[data-choice-nav='true'].is-kbd-active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.22);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.65);
+}
+
+button.primary[data-choice-nav='true'].is-kbd-active {
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  border-color: var(--primary-border);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.action-stack:has(button[data-choice-nav='true'].is-kbd-active) button.primary:not(.is-kbd-active) {
+  opacity: 0.62;
+  filter: saturate(0.55);
+}
+
+.choice-keycap--wide {
+  width: auto;
+  min-width: 28px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+.restock-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-deep);
+}
+
+.restock-item-main {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: none;
+  background: transparent;
+  gap: 8px;
+}
+
+.restock-item-main:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.restock-item-main:disabled {
+  opacity: 0.6;
+}
+
+.restock-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.restock-item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.restock-item-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.restock-item-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.restock-item-controls > button {
+  min-height: 30px;
+  padding: 4px 8px;
+}
+
+.restock-qty-pill {
+  min-width: 26px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted);
+}
+
+.restock-qty-pill.has-qty {
+  color: var(--accent);
+}
+
+.restock-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

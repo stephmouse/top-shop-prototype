@@ -73,7 +73,7 @@ Feature-complete and locked in; should only change to fix bugs or address review
 ### Tier 3 — Most Likely to Churn, Refactor, or Be Replaced Before `1.0.0` *(Review Last)*
 - **Placeholder Art Assets (`src/config/avatarParts.ts`, `src/ui/avatarSvg.ts`, `src/config/storeVisuals.ts`, icon rendering in `src/ui/storeTileView.ts`, and `createCameraSvg` in `src/ui/avatarModal.ts`):** All AI-generated placeholder SVGs (`16`-animal standees, `32` store/tile/Signature Store icons, and the photo-upload camera icon) will be replaced with human-made art before `1.0.0`. *(Note: CSS/HTML UI visuals—3D pencil prism, striped awnings, confetti, emojis—and dynamic UI/data SVGs in `routeOverlay.ts` & `victoryChart.ts` stay as-is.)*
 - **Placeholder Synth Audio & SFX (`src/ui/soundFx.ts`, `src/ui/walkSoundFx.ts`):** All procedural Web Audio SFX, victory fanfares, and novelty walk-shoe sounds will be replaced with human-made audio/music assets before `1.0.0`.
-- **`src/styles.css`:** Highest-churn file in the repo and a candidate to split into smaller feature stylesheets (`base`, `board`, `panels`, `modals`, `victory`) before `1.0.0`.
+- **Stylesheets (`src/styles.css` + `src/styles/*.css`):** Split into 16 ordered feature stylesheets (`base`, `board`, `tiles`, `hud`, `panels`, `pencil`, `modals`, `fx`, `avatar-studio`, `calendar`, `home-and-inspector`, `mobile`, `choices`, `victory`, `debug`, `themes`) imported via `src/styles.css` so cascade order stays intact while keeping each file focused.
 - **Board & FX Renderers (`boardView.ts`, `storeTileView.ts`, `routeOverlay.ts`, `fxOverlay.ts`):** Settled for the CSS-Grid prototype, though these form the swap boundary if a `PixiJS` canvas renderer is ever built later.
 - **`src/engine/types.ts` & `src/engine/state.ts`:** Core state is stable, though any opt-in house rule adds a `MatchConfig` field here.
 
@@ -82,7 +82,7 @@ Feature-complete and locked in; should only change to fix bugs or address review
 2. **`src/net/`** — Trust boundary (`isValidGameAction`, `redactStateForClient`, `clientToken` isolation, disconnect/reconnect recovery).
 3. **`src/ui/persistence.ts` & `src/ui/stateValidation.ts`** — Save/load schema validation and resilience against malformed JSON.
 4. **`src/ui/` panels & `src/main.ts`** — DOM lifecycle, listener cleanup, keyboard/spatial navigation, light/dark contrast.
-5. **`src/styles.css`** — Theme variable consistency and responsive modal/table layouts.
+5. **`src/styles/` & `src/styles.css`** — Theme variable consistency, cascade order, and responsive mobile/modal/table layouts.
 
 ---
 

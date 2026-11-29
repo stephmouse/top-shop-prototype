@@ -1,0 +1,182 @@
+/* Right-Docked Non-Blocking Debug Side Drawer */
+.debug-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(390px, 94vw);
+  z-index: 95;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.debug-drawer[hidden] {
+  display: none;
+}
+
+.debug-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel-elevated);
+  flex-shrink: 0;
+}
+
+.debug-title {
+  font-size: 14px;
+}
+
+.debug-status-bar {
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface-deep);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.debug-host-banner {
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--tint-warn-bg);
+  color: var(--tint-warn-ink);
+  border-bottom: 1px solid var(--status-warn);
+  flex-shrink: 0;
+}
+
+.debug-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.debug-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+}
+
+.debug-dice-grid {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.debug-dice-grid > button {
+  min-width: 0;
+  padding: 6px 0;
+  font-weight: 700;
+}
+
+.debug-grid-2,
+.debug-grid-3,
+.debug-grid-4 {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+}
+
+.debug-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.debug-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.debug-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.debug-grid-2 > button,
+.debug-grid-3 > button,
+.debug-grid-4 > button {
+  min-width: 0;
+  font-size: 12px;
+  padding: 6px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.debug-full-btn {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+
+.debug-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.debug-field-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.debug-field-row > button {
+  font-size: 12px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+
+.debug-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: var(--surface-deep);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 7px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-hint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.debug-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel-elevated);
+  flex-shrink: 0;
+}

@@ -1,0 +1,427 @@
+/* =========================================================================
+   Themes, Color-Blind Accessibility, Owner Tags, Patterns & Cash Colors
+   ========================================================================= */
+
+.cash-amt {
+  color: var(--cash-color);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cash-amt.is-asset {
+  color: var(--asset-color);
+}
+
+.cash-amt.is-loss {
+  color: var(--cash-loss-color);
+}
+
+html[data-cash-colors="false"] .cash-amt,
+html[data-cash-colors="false"] .cash-amt.is-asset,
+html[data-cash-colors="false"] .cash-amt.is-loss {
+  color: inherit;
+  font-weight: inherit;
+}
+
+button.primary .cash-amt,
+button.primary .cash-amt.is-asset,
+button.primary .cash-amt.is-loss {
+  color: var(--cash-on-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+}
+
+.badge-confirm .cash-amt,
+.badge-pick .cash-amt,
+.badge-land .cash-amt,
+.tile-badge .cash-amt {
+  color: inherit;
+}
+
+/* Owner seat badge (P1-P8) inside shop tile header */
+.tile-owner-tag {
+  display: none;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.1;
+  padding: 1px 4px;
+  border-radius: 3px;
+  letter-spacing: 0.2px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+html[data-owner-badges="true"] .tile:not(.tile--pick-target) .tile-owner-tag:not([hidden]) {
+  display: inline-block;
+}
+
+.tile-owner-tag[hidden] {
+  display: none;
+}
+
+/* 8 Distinct Awning Patterns for Color-Blind Distinction (P1-P8) */
+html[data-owner-badges="true"] .tile-awning {
+  height: 9px;
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="0"],
+.theme-seat-awning[data-seat-pattern="0"] {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--owner-color, #58a6ff) 0 8px,
+    rgba(255, 255, 255, 0.42) 8px 13px
+  );
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="1"],
+.theme-seat-awning[data-seat-pattern="1"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--owner-color, #58a6ff) 0 5px,
+    rgba(11, 14, 20, 0.65) 5px 9px
+  );
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="2"],
+.theme-seat-awning[data-seat-pattern="2"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--owner-color, #58a6ff) 0 5px,
+    rgba(255, 255, 255, 0.55) 5px 9px
+  );
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="3"],
+.theme-seat-awning[data-seat-pattern="3"] {
+  background:
+    repeating-conic-gradient(var(--owner-color, #58a6ff) 0 25%, rgba(255, 255, 255, 0.72) 0 50%)
+    0 0 / 8px 8px;
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="4"],
+.theme-seat-awning[data-seat-pattern="4"] {
+  background: repeating-linear-gradient(
+    180deg,
+    var(--owner-color, #58a6ff) 0 3px,
+    rgba(11, 14, 20, 0.72) 3px 5px,
+    rgba(255, 255, 255, 0.5) 5px 7px
+  );
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="5"],
+.theme-seat-awning[data-seat-pattern="5"] {
+  background-color: var(--owner-color, #58a6ff);
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.85) 2px, transparent 2.5px);
+  background-size: 9px 9px;
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="6"],
+.theme-seat-awning[data-seat-pattern="6"] {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--owner-color, #58a6ff) 0 14px,
+    rgba(11, 14, 20, 0.8) 14px 18px,
+    rgba(255, 255, 255, 0.7) 18px 20px
+  );
+}
+
+html[data-owner-badges="true"] .tile-awning[data-seat-pattern="7"],
+.theme-seat-awning[data-seat-pattern="7"] {
+  background-color: var(--owner-color, #58a6ff);
+  background-image:
+    repeating-linear-gradient(45deg, rgba(11, 14, 20, 0.55) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.55) 0 2px, transparent 2px 7px);
+}
+
+/* Light-Mode Readability Adjustments (Sakura Pastel, Daylight, & Custom Light Themes) */
+html[data-theme-mode="light"] .setup-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+html[data-theme-mode="light"] .choice-keycap {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+html[data-theme-mode="light"] button.primary .choice-keycap,
+html[data-theme-mode="light"] .rival-item-card.is-selected .choice-keycap {
+  background: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: var(--primary-ink);
+}
+
+/* Color-Blind Board Distinction Overrides */
+html:not([data-cb-mode="off"]) .tile--bank,
+html:not([data-cb-mode="off"]) .tile--elevator,
+html:not([data-cb-mode="off"]) .tile--escalator {
+  border-width: 2.5px;
+}
+
+html:not([data-cb-mode="off"]) .tile.cat-food .tile-icon { color: var(--tile-esc-icon); }
+html:not([data-cb-mode="off"]) .tile.cat-market .tile-icon { color: var(--tile-bank-icon); }
+html:not([data-cb-mode="off"]) .tile.cat-tech .tile-icon { color: var(--status-info); }
+html:not([data-cb-mode="off"]) .tile.cat-hobby .tile-icon { color: var(--status-warn); }
+html:not([data-cb-mode="off"]) .tile.cat-fashion .tile-icon { color: var(--status-bad); }
+html:not([data-cb-mode="off"]) .tile.cat-luxury .tile-icon { color: var(--text); }
+
+html[data-cb-mode="high_contrast"] .tile {
+  border-color: var(--border-strong);
+}
+
+html[data-cb-mode="high_contrast"] .tile--shop:not(.is-owned) {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+html[data-theme-mode="light"] .tile--vacant .tile-name,
+html[data-theme-mode="light"] .tile--vacant .tile-stats {
+  color: var(--muted);
+}
+
+html[data-theme-mode="light"] .calendar-log-entry.is-payday {
+  background: var(--tint-warn-bg);
+}
+html[data-theme-mode="light"] .calendar-log-entry.is-cashback {
+  color: #be185d;
+}
+
+.theme-sort-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.theme-sort-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+}
+
+.theme-sort-info {
+  display: grid;
+  gap: 2px;
+}
+
+.theme-sort-title {
+  font-size: 13px;
+  color: var(--text);
+}
+
+/* Appearance & Accessibility Modal */
+.theme-modal {
+  width: min(760px, 100%);
+}
+
+.theme-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px;
+}
+
+.theme-preset-card {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.theme-preset-card:hover {
+  border-color: var(--accent);
+}
+
+.theme-preset-card.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  background: var(--panel-elevated);
+}
+
+.theme-preset-strip {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.theme-preset-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+}
+
+.theme-channel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.theme-chan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.theme-chan-chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, 0.55);
+  flex-shrink: 0;
+}
+
+.theme-cb-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.theme-seat-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 6px;
+}
+
+.theme-seat-pill {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-card);
+  display: grid;
+}
+
+.theme-seat-awning {
+  position: static;
+  height: 9px;
+}
+
+.theme-seat-label {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 4px;
+}
+
+.theme-toggle-list {
+  display: grid;
+  gap: 2px;
+}
+
+/* =========================================================================
+   1-per-Player Signature Store Editor & Tile Styling
+   ========================================================================= */
+
+.signature-modal {
+  width: min(740px, 100%);
+}
+
+.signature-edit-btn {
+  font-size: 12px;
+  padding: 5px 9px;
+}
+
+.signature-edit-btn.is-configured {
+  border-color: var(--asset-color);
+  color: var(--tint-warn-ink);
+  background: var(--tint-warn-bg);
+}
+
+.signature-preview-card {
+  position: relative;
+  border: 2px solid var(--border-strong);
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--panel-elevated) 0%, var(--surface-card) 100%);
+  padding: 14px 12px 10px;
+  display: grid;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.signature-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.signature-preview-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.signature-preview-sub {
+  font-size: 11.5px;
+}
+
+.signature-name-row {
+  gap: 8px;
+}
+
+.signature-name-row .setup-input {
+  flex: 1;
+  min-width: 190px;
+}
+
+.signature-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 6px;
+}
+
+.signature-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.signature-icon-btn:hover {
+  border-color: var(--accent);
+}
+
+.signature-icon-btn.is-active {
+  border-color: var(--asset-color);
+  background: color-mix(in srgb, var(--asset-color) 18%, var(--panel-elevated));
+  color: var(--asset-color);
+  box-shadow: 0 0 0 1px var(--asset-color);
+}
+
+.signature-accent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.signature-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.tile--shop.is-signature {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-accent, var(--asset-color)) 55%, transparent);
+}
+
+.tile--shop.is-signature .tile-name-text {
+  color: var(--tint-warn-ink);
+  font-weight: 800;
+}
+
+.choice-btn.is-signature-choice:not(.primary) {
+  background: color-mix(in srgb, var(--asset-color) 10%, var(--panel-elevated));
+}

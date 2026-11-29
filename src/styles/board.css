@@ -1,0 +1,147 @@
+.board-stage {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.topbar-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+}
+
+.board-zoom-btn {
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  min-width: 24px;
+  touch-action: manipulation;
+}
+
+.board-zoom-readout {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-zoom-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.board-zoom-overlay {
+  display: none;
+}
+
+.mobile-bottom-tabs {
+  display: none;
+}
+
+.board-viewport {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface-deep);
+  border: 1px solid var(--border);
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scrollbar-width: none;
+}
+
+.board-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.board-viewport.is-pannable {
+  cursor: grab;
+}
+
+.board-viewport.is-panning,
+.board-viewport.is-panning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.board-sizer {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.board-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.board-canvas.is-zooming {
+  will-change: transform;
+}
+
+.board-canvas.is-zoomed-out .tile-stats {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.board-canvas.is-zoomed-out .tile-name {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.fx-banners-layer {
+  pointer-events: none;
+}
+
+.board-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(104px, 1fr));
+  grid-auto-rows: 114px;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 10px;
+}
+
+.route-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.route-preview-path {
+  stroke-dasharray: 8 5;
+  animation: route-dash 1.2s linear infinite;
+}
+
+@keyframes route-dash {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
+
+.tokens-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
