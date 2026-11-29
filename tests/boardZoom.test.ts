@@ -5,6 +5,7 @@ import {
   computeFollowScroll,
   computeNaturalBoardWidth,
   computeTileCenterScroll,
+  computeViewportHeight,
   DEFAULT_MOBILE_MIN_ZOOM,
   getDefaultZoomState,
   MAX_BOARD_ZOOM,
@@ -92,5 +93,15 @@ describe('boardZoom math helpers', () => {
     expect(getDefaultZoomState(767)).toEqual({ mode: 'manual', scale: DEFAULT_MOBILE_MIN_ZOOM });
     expect(getDefaultZoomState(768)).toEqual({ mode: 'manual', scale: 1 });
     expect(getDefaultZoomState(1440)).toEqual({ mode: 'manual', scale: 1 });
+  });
+
+  it('keeps viewport vertical height stable and capped by screen size across zoom levels', () => {
+    expect(computeViewportHeight(0, 844, 390)).toBe(0);
+    // Desktop caps tall boards at 65% of window height and fits shorter boards exactly
+    expect(computeViewportHeight(720, 900, 1440)).toBe(585);
+    expect(computeViewportHeight(360, 900, 1440)).toBe(360);
+    // Mobile caps tall boards at 56% of window height while keeping 3-floor boards unclipped
+    expect(computeViewportHeight(720, 844, 390)).toBe(473);
+    expect(computeViewportHeight(360, 844, 390)).toBe(360);
   });
 });

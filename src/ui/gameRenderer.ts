@@ -163,12 +163,39 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     boardZoom.syncLayout();
   });
   boardZoom.canvasEl.append(boardEl, routeSvgEl, tokensLayerEl, fxOverlay.el);
-  boardStageEl.append(boardZoom.viewportEl, fxOverlay.bannersEl);
+  boardStageEl.append(boardZoom.viewportEl, boardZoom.overlayEl, fxOverlay.bannersEl);
 
   const bottomGrid = mk('section', 'bottom-grid');
-  const actionBox = mk('div', 'panel-box');
+  let mobileBottomTab: 'actions' | 'log' = 'actions';
+  const mobileTabsEl = document.createElement('div');
+  mobileTabsEl.className = 'mobile-bottom-tabs';
+  mobileTabsEl.setAttribute('role', 'tablist');
+  const actionsTabBtn = document.createElement('button');
+  actionsTabBtn.type = 'button';
+  actionsTabBtn.className = 'mobile-bottom-tab';
+  actionsTabBtn.textContent = 'Turn Actions';
+  actionsTabBtn.setAttribute('role', 'tab');
+  const logTabBtn = document.createElement('button');
+  logTabBtn.type = 'button';
+  logTabBtn.className = 'mobile-bottom-tab';
+  logTabBtn.textContent = 'Calendar & Log';
+  logTabBtn.setAttribute('role', 'tab');
+  const setMobileBottomTab = (tab: 'actions' | 'log'): void => {
+    mobileBottomTab = tab;
+    bottomGrid.dataset.mobileTab = tab;
+    actionsTabBtn.classList.toggle('is-active', tab === 'actions');
+    actionsTabBtn.setAttribute('aria-selected', String(tab === 'actions'));
+    logTabBtn.classList.toggle('is-active', tab === 'log');
+    logTabBtn.setAttribute('aria-selected', String(tab === 'log'));
+  };
+  actionsTabBtn.addEventListener('click', () => setMobileBottomTab('actions'));
+  logTabBtn.addEventListener('click', () => setMobileBottomTab('log'));
+  mobileTabsEl.append(actionsTabBtn, logTabBtn);
+  setMobileBottomTab('actions');
+
+  const actionBox = mk('div', 'panel-box action-panel-box');
   const logBox = mk('div', 'panel-box calendar-log-panel');
-  bottomGrid.append(actionBox, logBox);
+  bottomGrid.append(mobileTabsEl, actionBox, logBox);
 
   function clearLandingLock(): void {
     if (landingLockTimer !== null) {
@@ -442,6 +469,9 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
       }
 
       renderActionBox(canAct);
+      if (prev && prev.activePlayerIndex !== state.activePlayerIndex && canAct && mobileBottomTab !== 'actions') {
+        setMobileBottomTab('actions');
+      }
       turnCue.sync(state, canAct);
       renderMatchLog(logBox, state);
       options.onRefreshSetupModal();

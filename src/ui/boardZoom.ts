@@ -6,6 +6,7 @@ export const DEFAULT_MOBILE_MIN_ZOOM = 0.75;
 export const ZOOM_PRESETS = [0.3, 0.45, 0.6, 0.75, 0.9, 1.0, 1.15, 1.35, 1.5] as const;
 
 const ZOOM_STORAGE_KEY = 'top_shop_board_zoom_v1';
+const OVERLAY_COLLAPSED_STORAGE_KEY = 'top_shop_zoom_overlay_collapsed_v1';
 const PINCH_TAP_SUPPRESS_MS = 220;
 
 export type BoardZoomState =
@@ -19,6 +20,7 @@ export interface BoardZoomOptions {
 
 export interface BoardZoomController {
   toolbarEl: HTMLElement;
+  overlayEl: HTMLElement;
   viewportEl: HTMLElement;
   sizerEl: HTMLElement;
   canvasEl: HTMLElement;
@@ -47,6 +49,14 @@ export function computeNaturalBoardWidth(cols: number): number {
 export function computeFitZoom(viewportWidth: number, naturalBoardWidth: number): number {
   if (viewportWidth <= 0 || naturalBoardWidth <= 0) return 1;
   return roundScale(clamp(viewportWidth / naturalBoardWidth, MIN_FIT_ZOOM, 1));
+}
+
+/** Keeps the board viewport vertical footprint stable across zoom levels while capping tall maps cleanly. */
+export function computeViewportHeight(baseH: number, windowHeight: number, windowWidth: number): number {
+  if (baseH <= 0) return 0;
+  if (windowHeight <= 0) return baseH;
+  const capRatio = windowWidth < 768 ? 0.56 : 0.65;
+  return Math.min(baseH, Math.round(windowHeight * capRatio));
 }
 
 /** Steps zoom cleanly to the next preset up or down, respecting the stage's Fit minimum floor. */
@@ -179,6 +189,14 @@ function saveZoomState(state: BoardZoomState): void {
   }
 }
 
+function loadOverlayCollapsed(): boolean {
+  try {
+    return localStorage.getItem(OVERLAY_COLLAPSED_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function mkToolbarBtn(label: string, title: string, onClick: () => void, cls = ''): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -210,6 +228,11 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
   toolbarEl.setAttribute('role', 'group');
   toolbarEl.setAttribute('aria-label', 'Mall Map Zoom Controls');
 
+  const overlayEl = document.createElement('div');
+  overlayEl.className = 'board-zoom-overlay';
+  overlayEl.setAttribute('role', 'group');
+  overlayEl.setAttribute('aria-label', 'Mall Map Controls');
+
   const viewportEl = document.createElement('div');
   viewportEl.className = 'board-viewport';
 
@@ -227,10 +250,10 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
     return Number.isFinite(raw) && raw > 0 ? raw : 11;
   };
 
-  let outBtn!: HTMLButtonElement;
-  let pctBtn!: HTMLButtonElement;
-  let inBtn!: HTMLButtonElement;
-  let fitBtn!: HTMLButtonElement;
+  const outBtns: HTMLButtonElement[] = [];
+  const pctBtns: HTMLButtonElement[] = [];
+  const inBtns: HTMLButtonElement[] = [];
+  const fitBtns: HTMLButtonElement[] = [];
   let lastBaseW = -1;
 
   const measureViewportWidth = (): number => {
@@ -269,23 +292,52 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
 
     sizerEl.style.width = `${Math.round(baseW * scale)}px`;
     if (baseH > 0) {
-      const capH =
-        typeof window !== 'undefined' && window.innerHeight > 0
-          ? Math.min(baseH, Math.round(window.innerHeight * 0.65))
-          : baseH;
-      viewportEl.style.maxHeight = `${capH}px`;
-      sizerEl.style.height = `${Math.round(baseH * scale)}px`;
+      const winH = typeof window !== 'undefined' ? window.innerHeight : 0;
+      const winW = typeof window !== 'undefined' ? window.innerWidth : 1024;
+      const isMobile = winW > 0 && winW <= 760;
+      const scaledH = Math.round(baseH * scale);
+      sizerEl.style.height = `${scaledH}px`;
+
+      if (isMobile) {
+        // Mobile flex layout gives `.board-viewport` a consistent vertical bounding box across zoom levels.
+        viewportEl.style.height = '';
+        viewportEl.style.maxHeight = '';
+        const vpH = viewportEl.clientHeight;
+        if (vpH > 0 && scaledH < vpH) {
+          sizerEl.style.marginTop = `${Math.floor((vpH - scaledH) / 2)}px`;
+          sizerEl.style.marginBottom = '';
+        } else {
+          sizerEl.style.marginTop = '';
+          sizerEl.style.marginBottom = '58px';
+        }
+      } else {
+        const vpH = computeViewportHeight(baseH, winH, winW);
+        viewportEl.style.height = `${vpH}px`;
+        viewportEl.style.maxHeight = `${vpH}px`;
+        sizerEl.style.marginTop = scaledH < vpH ? `${Math.floor((vpH - scaledH) / 2)}px` : '';
+        sizerEl.style.marginBottom = '';
+      }
     } else {
+      viewportEl.style.height = '';
       viewportEl.style.maxHeight = '';
       sizerEl.style.height = '';
+      sizerEl.style.marginTop = '';
+      sizerEl.style.marginBottom = '';
     }
 
-    pctBtn.textContent = `${Math.round(targetScale * 100)}%`;
-    pctBtn.classList.toggle('is-active', zoomState.mode === 'manual' && Math.abs(targetScale - 1) < 0.005);
-    fitBtn.classList.toggle('is-active', zoomState.mode === 'fit');
-    fitBtn.setAttribute('aria-pressed', String(zoomState.mode === 'fit'));
-    outBtn.disabled = targetScale <= minScale + 0.001;
-    inBtn.disabled = targetScale >= MAX_BOARD_ZOOM - 0.001;
+    const pctLabel = `${Math.round(targetScale * 100)}%`;
+    const isManual100 = zoomState.mode === 'manual' && Math.abs(targetScale - 1) < 0.005;
+    const isFit = zoomState.mode === 'fit';
+    for (const btn of pctBtns) {
+      btn.textContent = pctLabel;
+      btn.classList.toggle('is-active', isManual100);
+    }
+    for (const btn of fitBtns) {
+      btn.classList.toggle('is-active', isFit);
+      btn.setAttribute('aria-pressed', String(isFit));
+    }
+    for (const btn of outBtns) btn.disabled = targetScale <= minScale + 0.001;
+    for (const btn of inBtns) btn.disabled = targetScale >= MAX_BOARD_ZOOM - 0.001;
 
     const hasOverflow =
       viewportEl.scrollWidth > viewportEl.clientWidth + 1 ||
@@ -314,8 +366,8 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
     if (!zoomAnchor) return;
     const maxLeft = Math.max(0, viewportEl.scrollWidth - viewportEl.clientWidth);
     const maxTop = Math.max(0, viewportEl.scrollHeight - viewportEl.clientHeight);
-    viewportEl.scrollLeft = clamp(zoomAnchor.contentX * scale - zoomAnchor.anchorX, 0, maxLeft);
-    viewportEl.scrollTop = clamp(zoomAnchor.contentY * scale - zoomAnchor.anchorY, 0, maxTop);
+    viewportEl.scrollLeft = clamp(zoomAnchor.contentX * scale + sizerEl.offsetLeft - zoomAnchor.anchorX, 0, maxLeft);
+    viewportEl.scrollTop = clamp(zoomAnchor.contentY * scale + sizerEl.offsetTop - zoomAnchor.anchorY, 0, maxTop);
   };
 
   const transitionZoom = (
@@ -339,8 +391,8 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
     const anchorY = anchor && rect.width > 0 ? anchor.clientY - rect.top : viewportEl.clientHeight / 2;
     const curScale = Math.max(0.05, displayScale);
     zoomAnchor = {
-      contentX: (viewportEl.scrollLeft + anchorX) / curScale,
-      contentY: (viewportEl.scrollTop + anchorY) / curScale,
+      contentX: (viewportEl.scrollLeft + anchorX - sizerEl.offsetLeft) / curScale,
+      contentY: (viewportEl.scrollTop + anchorY - sizerEl.offsetTop) / curScale,
       anchorX,
       anchorY,
     };
@@ -411,19 +463,58 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
     setManualScale(1);
   };
 
-  outBtn = mkToolbarBtn('−', 'Zoom Out', () =>
-    setManualScale(stepZoomPreset(targetScale, 'out', getMinScale()))
-  );
-  pctBtn = mkToolbarBtn('100%', 'Reset Zoom to 100%', resetZoom, 'board-zoom-readout');
-  inBtn = mkToolbarBtn('+', 'Zoom In', () =>
-    setManualScale(stepZoomPreset(targetScale, 'in', getMinScale()))
-  );
-  fitBtn = mkToolbarBtn('Fit', 'Fit Mall Map to Screen', setFit);
-  toolbarEl.append(outBtn, pctBtn, inBtn, fitBtn);
+  const populateControls = (target: HTMLElement): void => {
+    const outBtn = mkToolbarBtn('−', 'Zoom Out', () =>
+      setManualScale(stepZoomPreset(targetScale, 'out', getMinScale()))
+    );
+    const pctBtn = mkToolbarBtn('100%', 'Reset Zoom to 100%', resetZoom, 'board-zoom-readout');
+    const inBtn = mkToolbarBtn('+', 'Zoom In', () =>
+      setManualScale(stepZoomPreset(targetScale, 'in', getMinScale()))
+    );
+    const fitBtn = mkToolbarBtn('Fit', 'Fit Mall Map to Screen', setFit);
+    outBtns.push(outBtn);
+    pctBtns.push(pctBtn);
+    inBtns.push(inBtn);
+    fitBtns.push(fitBtn);
+    target.append(outBtn, pctBtn, inBtn, fitBtn);
+    if (onFocusActivePlayer) {
+      target.appendChild(mkToolbarBtn('🎯', 'Center on Active Player', onFocusActivePlayer));
+    }
+  };
 
-  if (onFocusActivePlayer) {
-    toolbarEl.appendChild(mkToolbarBtn('🎯', 'Center on Active Player', onFocusActivePlayer));
-  }
+  populateControls(toolbarEl);
+
+  const overlayControlsEl = document.createElement('div');
+  overlayControlsEl.className = 'board-zoom-overlay-controls';
+  populateControls(overlayControlsEl);
+
+  let overlayCollapsed = loadOverlayCollapsed();
+  const overlayToggleBtn = document.createElement('button');
+  overlayToggleBtn.type = 'button';
+  overlayToggleBtn.className = 'board-zoom-btn board-zoom-overlay-toggle';
+
+  const syncOverlayCollapsedUi = (): void => {
+    overlayEl.classList.toggle('is-collapsed', overlayCollapsed);
+    overlayControlsEl.hidden = overlayCollapsed;
+    overlayToggleBtn.textContent = overlayCollapsed ? '🔍' : '›';
+    const label = overlayCollapsed ? 'Show Mall Map Controls' : 'Hide Mall Map Controls';
+    overlayToggleBtn.title = label;
+    overlayToggleBtn.setAttribute('aria-label', label);
+    overlayToggleBtn.setAttribute('aria-expanded', overlayCollapsed ? 'false' : 'true');
+  };
+
+  overlayToggleBtn.addEventListener('click', () => {
+    overlayCollapsed = !overlayCollapsed;
+    try {
+      localStorage.setItem(OVERLAY_COLLAPSED_STORAGE_KEY, overlayCollapsed ? '1' : '0');
+    } catch {
+      // Ignore storage quota errors.
+    }
+    syncOverlayCollapsedUi();
+  });
+
+  overlayEl.append(overlayControlsEl, overlayToggleBtn);
+  syncOverlayCollapsedUi();
 
   // Desktop Ctrl+Wheel / trackpad pinch-zoom anchored cleanly at cursor position.
   viewportEl.addEventListener(
@@ -687,6 +778,7 @@ export function createBoardZoomController(options: BoardZoomOptions): BoardZoomC
 
   return {
     toolbarEl,
+    overlayEl,
     viewportEl,
     sizerEl,
     canvasEl,
