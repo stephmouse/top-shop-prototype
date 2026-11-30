@@ -21,6 +21,7 @@ export interface HomeModalOptions {
     onSave: (next: SignatureStoreSpec | undefined) => void,
     title?: string
   ) => void;
+  onOpenProfiles?: (current: UserProfile, onApply: (next: UserProfile) => void, title?: string) => void;
   onOpenHowToPlay?: () => void;
   onOpenAppearance?: () => void;
   onPlayLocal: () => void;
@@ -101,6 +102,9 @@ export function createHomeModal(options: HomeModalOptions): HomeModalController 
         : undefined,
       onEditSignatureStore: options.onEditSignatureStore
         ? (cur, col, onSave) => options.onEditSignatureStore!(cur, col, onSave, 'Customize Your Signature Store')
+        : undefined,
+      onOpenProfiles: options.onOpenProfiles
+        ? (cur, onApply) => options.onOpenProfiles!(cur, onApply, 'Your Player Profiles')
         : undefined,
     }));
     bodyEl.appendChild(profSec);

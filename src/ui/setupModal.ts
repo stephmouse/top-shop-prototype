@@ -13,6 +13,7 @@ import {
 import type { MatchSetupData, SavedMatchEnvelope } from './persistence';
 import { getGuestPeerForSeat, renderSetupPlayersList } from './setupPlayersView';
 import type { SetupOnlineContext } from './setupPlayersView';
+import type { UserProfile } from './playerProfile';
 
 export type { SetupOnlineContext };
 
@@ -28,6 +29,7 @@ export interface SetupModalOptions {
     color: string,
     onSave: (next: SignatureStoreSpec | undefined) => void
   ) => void;
+  onOpenProfiles?: (idx: number, current: UserProfile, onApply: (next: UserProfile) => void) => void;
   getOnlineContext?: () => SetupOnlineContext;
   onOpenLobby?: () => void;
 }
@@ -282,6 +284,7 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     renderSetupPlayersList(playersList, draft, online, {
       onEditAvatar: options.onEditAvatar,
       onEditSignatureStore: options.onEditSignatureStore,
+      onOpenProfiles: options.onOpenProfiles,
       onPlayersMutated: () => syncForm(),
       onNameInput: () => syncFirstPlayerOptions(online),
     });

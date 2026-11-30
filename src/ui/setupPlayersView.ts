@@ -7,6 +7,7 @@ import { HOST_TOKEN } from '../net/protocol';
 import { createAvatarElement } from './avatarSvg';
 import { createColorPickerButton, PLAYER_COLOR_SWATCHES } from './colorPickerButton';
 import type { MatchSetupData } from './persistence';
+import type { UserProfile } from './playerProfile';
 
 export interface SetupOnlineContext {
   role: NetRole;
@@ -22,6 +23,7 @@ export interface SetupPlayersCallbacks {
     color: string,
     onSave: (next: SignatureStoreSpec | undefined) => void
   ) => void;
+  onOpenProfiles?: (idx: number, current: UserProfile, onApply: (next: UserProfile) => void) => void;
   onPlayersMutated: () => void;
   onNameInput?: () => void;
 }
@@ -167,15 +169,53 @@ export function renderSetupPlayersList(
       })
     );
 
-    if (isHostOnline) {
-      const hostBadge = Object.assign(document.createElement('span'), {
-        className: 'net-seat-badge is-host',
-        textContent: 'HOST',
+    const rowItems: HTMLElement[] = isHostOnline
+      ? [
+          tag,
+          Object.assign(document.createElement('span'), {
+            className: 'net-seat-badge is-host',
+            textContent: 'HOST',
+          }),
+          avatarBtn,
+          nameInput,
+          colorBtn.el,
+          swatches,
+          sigBtn,
+        ]
+      : [tag, avatarBtn, nameInput, colorBtn.el, swatches, sigBtn];
+
+    if (callbacks.onOpenProfiles) {
+      const profBtn = Object.assign(document.createElement('button'), {
+        type: 'button' as const,
+        className: 'profiles-trigger-btn',
+        textContent: 'Profiles',
+        title: `Save or load P${idx + 1} profile`,
       });
-      row.append(tag, hostBadge, avatarBtn, nameInput, colorBtn.el, swatches, sigBtn);
-    } else {
-      row.append(tag, avatarBtn, nameInput, colorBtn.el, swatches, sigBtn);
+      profBtn.addEventListener('click', () => {
+        const curSeat = draft.players[idx]!;
+        const curProf: UserProfile = {
+          name: (curSeat.name ?? '').trim() || `Player ${idx + 1}`,
+          color: pColor,
+          avatar: avatarSpec,
+          ...(curSeat.signatureStore ? { signatureStore: curSeat.signatureStore } : {}),
+        };
+        callbacks.onOpenProfiles?.(idx, curProf, (loaded) => {
+          const baseSeat = draft.players[idx]!;
+          const { signatureStore: _old, ...rest } = baseSeat;
+          draft.players[idx] = {
+            ...rest,
+            name: loaded.name,
+            color: loaded.color,
+            avatar: sanitizeAvatarSpec(loaded.avatar, idx),
+            ...(loaded.signatureStore ? { signatureStore: loaded.signatureStore } : {}),
+          };
+          callbacks.onPlayersMutated();
+        });
+      });
+      rowItems.push(profBtn);
     }
+
+    row.append(...rowItems);
     container.appendChild(row);
   });
 }

@@ -18,6 +18,8 @@ import { loadManualMatchSlot } from './persistence';
 import type { MatchSetupData, SavedMatchEnvelope } from './persistence';
 import { loadUserProfile } from './playerProfile';
 import type { UserProfile } from './playerProfile';
+import { createProfilesModal } from './profilesModal';
+import type { ProfilesModalController } from './profilesModal';
 import { createSetupModal } from './setupModal';
 import type { SetupModalController } from './setupModal';
 import { createSignatureStoreModal } from './signatureStoreModal';
@@ -61,6 +63,7 @@ export interface AppModals {
   lobbyModal: LobbyModalController;
   avatarModal: AvatarModalController;
   signatureStoreModal: SignatureStoreModalController;
+  profilesModal: ProfilesModalController;
   howToPlayModal: HowToPlayModalController;
   storeInspectorModal: StoreInspectorController;
   victoryModal: VictoryModalController;
@@ -91,6 +94,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     onPreviewWalkSound: (c) => soundFx.playWalkSoundPreview(c),
   });
   const signatureStoreModal = createSignatureStoreModal();
+  const profilesModal = createProfilesModal();
   const howToPlayModal = createHowToPlayModal();
   const storeInspectorModal = createStoreInspectorModal({
     getState: options.getState,
@@ -143,6 +147,8 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     onEditAvatar: (idx, cur, col, onSave) => avatarModal.open(cur, col, `Customize Player ${idx + 1} Standee`, onSave),
     onEditSignatureStore: (idx, cur, col, onSave) =>
       signatureStoreModal.open(cur, col, `P${idx + 1} Signature Store`, onSave),
+    onOpenProfiles: (idx, cur, onApply) =>
+      profilesModal.open({ current: cur, title: `Player ${idx + 1} Profiles`, onApply }),
     getOnlineContext: () => ({
       role: netSession.getRole(),
       roster: netSession.getRoster(),
@@ -173,6 +179,8 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     onEditAvatar: (cur, col, onSave, title = 'Customize Guest Standee') => avatarModal.open(cur, col, title, onSave),
     onEditSignatureStore: (cur, col, onSave, title = 'Customize Signature Store') =>
       signatureStoreModal.open(cur, col, title, onSave),
+    onOpenProfiles: (cur, onApply, title = 'Player Profiles') =>
+      profilesModal.open({ current: cur, title, onApply }),
     onUpdateHostSeat: options.onUpdateHostSeat,
     onOpenMatchSetup: openSetup,
     onProfileChange: options.onUpdateProfile,
@@ -186,6 +194,8 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     onEditAvatar: (cur, col, onSave, title = 'Customize Your Standee') => avatarModal.open(cur, col, title, onSave),
     onEditSignatureStore: (cur, col, onSave, title = 'Customize Your Signature Store') =>
       signatureStoreModal.open(cur, col, title, onSave),
+    onOpenProfiles: (cur, onApply, title = 'Your Player Profiles') =>
+      profilesModal.open({ current: cur, title, onApply }),
     onOpenHowToPlay: () => howToPlayModal.open(),
     onOpenAppearance: () => themeModal.open(),
     onPlayLocal: () => setupModal.open(options.getSetup()),
@@ -260,6 +270,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
   const isAnyModalOpen = (): boolean =>
     avatarModal.isOpen() ||
     signatureStoreModal.isOpen() ||
+    profilesModal.isOpen() ||
     howToPlayModal.isOpen() ||
     storeInspectorModal.isOpen() ||
     victoryModal.isOpen() ||
@@ -309,6 +320,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     lobbyModal,
     avatarModal,
     signatureStoreModal,
+    profilesModal,
     howToPlayModal,
     storeInspectorModal,
     victoryModal,
@@ -321,6 +333,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     closeTopModal: () => {
       if (avatarModal.isOpen()) return avatarModal.close();
       if (signatureStoreModal.isOpen()) return signatureStoreModal.close();
+      if (profilesModal.isOpen()) return profilesModal.close();
       if (howToPlayModal.isOpen()) return howToPlayModal.close();
       if (storeInspectorModal.isOpen()) return storeInspectorModal.close();
       if (victoryModal.isOpen()) return victoryModal.close();

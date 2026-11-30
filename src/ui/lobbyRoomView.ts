@@ -28,6 +28,7 @@ export interface ActiveRoomViewContext {
     onSave: (next: SignatureStoreSpec | undefined) => void,
     title?: string
   ) => void;
+  onOpenProfiles?: (current: UserProfile, onApply: (next: UserProfile) => void, title?: string) => void;
   onUpdateHostSeat?: (seatIndex: number, next: UserProfile) => void;
   onOpenMatchSetup?: () => void;
 }
@@ -162,6 +163,9 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
         : undefined,
       onEditSignatureStore: ctx.onEditSignatureStore
         ? (cur, col, onSave) => ctx.onEditSignatureStore!(cur, col, onSave, 'Customize Your Signature Store')
+        : undefined,
+      onOpenProfiles: ctx.onOpenProfiles
+        ? (cur, onApply) => ctx.onOpenProfiles!(cur, onApply, 'Your Player Profiles')
         : undefined,
     }));
     container.appendChild(profSec);
@@ -302,6 +306,24 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
           player.signatureStore ? 'signature-edit-btn is-configured' : 'signature-edit-btn'
         );
         inlineEdit.appendChild(sigBtn);
+      }
+      if (ctx.onOpenProfiles) {
+        const profBtn = mkBtn(
+          'Profiles',
+          () =>
+            ctx.onOpenProfiles!(
+              {
+                name: player.name,
+                color: player.color,
+                avatar: resolvedAv,
+                ...(player.signatureStore ? { signatureStore: player.signatureStore } : {}),
+              },
+              (loaded) => ctx.onUpdateHostSeat!(idx, loaded),
+              `Player ${idx + 1} Profiles`
+            ),
+          'profiles-trigger-btn'
+        );
+        inlineEdit.appendChild(profBtn);
       }
       left.appendChild(inlineEdit);
     }

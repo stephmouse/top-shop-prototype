@@ -258,6 +258,7 @@ renderer.shell.append(
   modals.lobbyModal.el,
   modals.avatarModal.el,
   modals.signatureStoreModal.el,
+  modals.profilesModal.el,
   modals.howToPlayModal.el,
   modals.storeInspectorModal.el,
   modals.victoryModal.el,

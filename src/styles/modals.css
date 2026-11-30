@@ -522,3 +522,152 @@ body:has(.setup-backdrop:not([hidden])) {
   background: var(--tint-warn-bg);
   color: var(--tint-warn-ink);
 }
+
+.profiles-backdrop {
+  z-index: 60;
+}
+
+.profiles-modal {
+  width: min(640px, 100%);
+  max-height: 92vh;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.profiles-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.profiles-body > * {
+  flex: 0 0 auto;
+}
+
+.profiles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--profile-color, var(--accent));
+  background: var(--surface-deep);
+}
+
+.profile-card.is-current {
+  background: color-mix(in srgb, var(--profile-color, var(--accent)) 8%, var(--surface-deep));
+}
+
+.profile-card-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 210px;
+}
+
+.profile-card-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-card);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profile-card-avatar svg,
+.profile-card-avatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.profile-card-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.profile-card-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.profile-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.profile-card-name {
+  font-size: 13px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.profile-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.profile-tag.is-store {
+  border-color: var(--status-warn);
+  background: var(--tint-warn-bg);
+  color: var(--tint-warn-ink);
+}
+
+.profile-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.profiles-trigger-btn {
+  white-space: nowrap;
+}
+
+button.is-danger {
+  border-color: var(--status-bad);
+  background: var(--tint-bad-bg);
+  color: var(--tint-bad-ink);
+}

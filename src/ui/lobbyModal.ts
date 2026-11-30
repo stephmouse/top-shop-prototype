@@ -27,6 +27,7 @@ export interface LobbyModalOptions {
     onSave: (next: SignatureStoreSpec | undefined) => void,
     title?: string
   ) => void;
+  onOpenProfiles?: (current: UserProfile, onApply: (next: UserProfile) => void, title?: string) => void;
   onUpdateHostSeat?: (seatIndex: number, next: UserProfile) => void;
   onOpenMatchSetup?: () => void;
   onProfileChange?: (next: UserProfile) => void;
@@ -144,6 +145,12 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
       onEditAvatar: options.onEditAvatar
         ? (cur, col, onSave) => options.onEditAvatar!(cur, col, onSave, 'Customize Guest Standee')
         : undefined,
+      onEditSignatureStore: options.onEditSignatureStore
+        ? (cur, col, onSave) => options.onEditSignatureStore!(cur, col, onSave, 'Customize Guest Signature Store')
+        : undefined,
+      onOpenProfiles: options.onOpenProfiles
+        ? (cur, onApply) => options.onOpenProfiles!(cur, onApply, 'Guest Player Profiles')
+        : undefined,
     }));
 
     const hostSec = addLobbySection('Host a Private Room');
@@ -207,6 +214,7 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
         },
         onEditAvatar: options.onEditAvatar,
         onEditSignatureStore: options.onEditSignatureStore,
+        onOpenProfiles: options.onOpenProfiles,
         onUpdateHostSeat: options.onUpdateHostSeat,
         onOpenMatchSetup: options.onOpenMatchSetup,
       });

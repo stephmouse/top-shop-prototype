@@ -26,6 +26,7 @@ export interface ProfileEditorOptions {
     color: string,
     onSave: (next: SignatureStoreSpec | undefined) => void
   ) => void;
+  onOpenProfiles?: (current: UserProfile, onApply: (next: UserProfile) => void) => void;
   avatarTitle?: string;
   saveLabel?: string;
   placeholder?: string;
@@ -160,10 +161,11 @@ export function createProfileEditorRow(opts: ProfileEditorOptions): HTMLElement 
   customBtn.addEventListener('click', openCustomize);
 
   row.append(avatarBtn, nameInput, colorBtn.el, customBtn);
+  let syncStoreBtn: (() => void) | null = null;
   if (opts.onEditSignatureStore) {
     const storeBtn = document.createElement('button');
     storeBtn.type = 'button';
-    const syncStoreBtn = () => {
+    syncStoreBtn = () => {
       storeBtn.textContent = current.signatureStore ? `★ ${current.signatureStore.name}` : '★ My Store';
       storeBtn.className = current.signatureStore ? 'signature-edit-btn is-configured' : 'signature-edit-btn';
       storeBtn.title = 'Customize your 1-per-player Signature Store';
@@ -173,12 +175,38 @@ export function createProfileEditorRow(opts: ProfileEditorOptions): HTMLElement 
       opts.onEditSignatureStore!(current.signatureStore, current.color, (nextSig) => {
         const { signatureStore: _old, ...rest } = current;
         current = nextSig ? { ...rest, signatureStore: nextSig } : rest;
-        syncStoreBtn();
+        syncStoreBtn?.();
         opts.onChange(current);
         opts.onCommit?.(current);
       })
     );
     row.appendChild(storeBtn);
+  }
+  if (opts.onOpenProfiles) {
+    const profBtn = Object.assign(document.createElement('button'), {
+      type: 'button' as const,
+      className: 'profiles-trigger-btn',
+      textContent: 'Profiles',
+      title: 'Save, load, import, or export player profiles',
+    });
+    profBtn.addEventListener('click', () =>
+      opts.onOpenProfiles!(current, (loaded) => {
+        const cleanSig = sanitizeSignatureStore(loaded.signatureStore);
+        current = {
+          name: loaded.name,
+          color: HEX_COLOR_RE.test(loaded.color) ? loaded.color : current.color,
+          avatar: sanitizeAvatarSpec(loaded.avatar, 0),
+          ...(cleanSig ? { signatureStore: cleanSig } : {}),
+        };
+        nameInput.value = current.name;
+        colorBtn.setColor(current.color);
+        paintAvatar();
+        syncStoreBtn?.();
+        opts.onChange(current);
+        opts.onCommit?.(current);
+      })
+    );
+    row.appendChild(profBtn);
   }
   if (opts.saveLabel && opts.onCommit) {
     const saveBtn = Object.assign(document.createElement('button'), {
