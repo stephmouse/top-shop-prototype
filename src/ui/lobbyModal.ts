@@ -4,6 +4,7 @@ import type { GameState } from '../engine/types';
 import { normalizeRoomCode } from '../net/protocol';
 import type { ConnectedPeerInfo } from '../net/protocol';
 import type { MultiplayerSession } from '../net/session';
+import { closeActiveColorPickerPopover, isColorPickerOpenIn, onColorPickerPopoverClose } from './colorPickerButton';
 import { addLobbySection, mk, mkBtn, renderActiveRoomView } from './lobbyRoomView';
 import {
   createProfileEditorRow,
@@ -78,6 +79,8 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
   const statusEl = Object.assign(mk('div', 'setup-status'), { hidden: true });
   const bodyEl = mk('div', 'lobby-body');
   const close = () => {
+    closeActiveColorPickerPopover();
+    pendingRefresh = false;
     visible = false;
     backdrop.hidden = true;
     inviteMode = false;
@@ -221,6 +224,7 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
   }
 
   function renderBody(): void {
+    closeActiveColorPickerPopover(true);
     lastRenderFingerprint = getLobbyFingerprint();
     pendingRefresh = false;
     bodyEl.innerHTML = '';
@@ -256,16 +260,21 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
     }
   }
 
+  const flushPendingRefresh = (): void => {
+    if (!visible || !pendingRefresh) return;
+    if (isEditingFormControl(bodyEl) || isColorPickerOpenIn(bodyEl)) return;
+    renderBody();
+  };
+
   backdrop.addEventListener('click', (e) => {
     if (e.target === backdrop && !isInviteLocked()) close();
   });
 
   bodyEl.addEventListener('focusout', () => {
     if (!visible || !pendingRefresh) return;
-    window.setTimeout(() => {
-      if (visible && pendingRefresh && !isEditingFormControl(bodyEl)) renderBody();
-    }, 0);
+    window.setTimeout(flushPendingRefresh, 0);
   });
+  onColorPickerPopoverClose(flushPendingRefresh);
 
   return {
     el: backdrop,
@@ -279,16 +288,13 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
       backdrop.hidden = false;
       renderBody();
     },
-    close: () => {
-      pendingRefresh = false;
-      close();
-    },
+    close,
     isOpen: () => visible,
     isDismissBlocked: isInviteLocked,
     refresh: () => {
       if (!visible) return;
       if (getLobbyFingerprint() === lastRenderFingerprint) return;
-      if (isEditingFormControl(bodyEl)) {
+      if (isEditingFormControl(bodyEl) || isColorPickerOpenIn(bodyEl)) {
         pendingRefresh = true;
         return;
       }

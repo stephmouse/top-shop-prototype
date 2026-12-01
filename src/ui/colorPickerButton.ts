@@ -24,8 +24,9 @@ export interface ColorPickerButtonController {
   close: () => void;
 }
 
-let activeCloseFn: (() => void) | null = null;
+let activeCloseFn: ((skipCommit?: boolean) => void) | null = null;
 let activeTriggerEl: HTMLButtonElement | null = null;
+const popoverCloseListeners = new Set<() => void>();
 
 /** Computes viewport-clamped popover coordinates, preferring below the trigger and flipping above when needed. */
 export function computePopoverPosition(
@@ -47,9 +48,22 @@ export function computePopoverPosition(
   return { left, top };
 }
 
-/** Closes whichever custom color picker popover is currently open, committing any pending change. */
-export function closeActiveColorPickerPopover(): void {
-  activeCloseFn?.();
+/** Closes whichever custom color picker popover is currently open, committing any pending change unless skipped. */
+export function closeActiveColorPickerPopover(skipCommit = false): void {
+  activeCloseFn?.(skipCommit);
+}
+
+/** Returns true when the active color picker popover belongs to a trigger inside `root`. */
+export function isColorPickerOpenIn(root: HTMLElement): boolean {
+  return Boolean(activeTriggerEl && root.contains(activeTriggerEl));
+}
+
+/** Subscribes to popover close events so modals can flush deferred refreshes cleanly. */
+export function onColorPickerPopoverClose(listener: () => void): () => void {
+  popoverCloseListeners.add(listener);
+  return () => {
+    popoverCloseListeners.delete(listener);
+  };
 }
 
 /** Renders a compact color swatch trigger button that opens createColorPicker in a floating popover. */
@@ -101,7 +115,7 @@ export function createColorPickerButton(options: ColorPickerButtonOptions): Colo
     popoverEl.style.top = `${top}px`;
   };
 
-  const close = (): void => {
+  const close = (skipCommit = false): void => {
     if (!popoverEl) return;
     if (onDocPointerDown) document.removeEventListener('pointerdown', onDocPointerDown, true);
     if (onWinKeyDown) window.removeEventListener('keydown', onWinKeyDown, true);
@@ -123,7 +137,11 @@ export function createColorPickerButton(options: ColorPickerButtonOptions): Colo
     const committedHex = currentHex;
     const shouldCommit = dirty && committedHex !== openedHex;
     dirty = false;
-    if (shouldCommit) options.onCommit?.(committedHex);
+    if (!skipCommit && shouldCommit) options.onCommit?.(committedHex);
+
+    for (const listener of Array.from(popoverCloseListeners)) {
+      listener();
+    }
   };
 
   const open = (): void => {
@@ -160,7 +178,7 @@ export function createColorPickerButton(options: ColorPickerButtonOptions): Colo
     doneBtn.type = 'button';
     doneBtn.className = 'primary';
     doneBtn.textContent = 'Done';
-    doneBtn.addEventListener('click', close);
+    doneBtn.addEventListener('click', () => close());
     footer.appendChild(doneBtn);
 
     pop.append(picker.el, footer);
@@ -209,6 +227,6 @@ export function createColorPickerButton(options: ColorPickerButtonOptions): Colo
       chip.style.backgroundColor = currentHex;
       pickerCtrl?.setColor(currentHex);
     },
-    close,
+    close: () => close(),
   };
 }

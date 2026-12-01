@@ -5,6 +5,7 @@ import type { ConnectedPeerInfo } from '../net/protocol';
 import type { MultiplayerSession } from '../net/session';
 import { createAvatarModal } from './avatarModal';
 import type { AvatarModalController } from './avatarModal';
+import { closeActiveColorPickerPopover } from './colorPickerButton';
 import { createDebugDrawer, isDebugUnlocked, setDebugUnlocked } from './debugDrawer';
 import type { DebugDrawerController } from './debugDrawer';
 import { createHomeModal } from './homeModal';
@@ -74,6 +75,7 @@ export interface AppModals {
   syncTopbar: (hasSave?: boolean) => void;
   isAnyModalOpen: () => boolean;
   closeTopModal: () => void;
+  closeAllModals: () => void;
   refreshAll: () => void;
 }
 
@@ -109,6 +111,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     homeModal.close();
     lobbyModal.close();
     victoryModal.close();
+    storeInspectorModal.close();
     setupModal.open(options.getSetup());
   };
 
@@ -116,6 +119,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     homeModal.close();
     setupModal.close();
     victoryModal.close();
+    storeInspectorModal.close();
     lobbyModal.open(code, inviteMode);
   };
 
@@ -190,6 +194,11 @@ export function createAppModals(options: AppModalsOptions): AppModals {
   const homeModal = createHomeModal({
     getState: options.getState,
     getProfile: () => loadUserProfile(getPrimaryFallback()),
+    getOnlineContext: () => ({
+      role: netSession.getRole(),
+      roomCode: netSession.getRoomCode(),
+      peerCount: netSession.getRoster()?.peers.filter((p) => p.connected).length ?? 0,
+    }),
     onUpdateProfile: options.onUpdateProfile,
     onEditAvatar: (cur, col, onSave, title = 'Customize Your Standee') => avatarModal.open(cur, col, title, onSave),
     onEditSignatureStore: (cur, col, onSave, title = 'Customize Your Signature Store') =>
@@ -198,6 +207,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
       profilesModal.open({ current: cur, title, onApply }),
     onOpenHowToPlay: () => howToPlayModal.open(),
     onOpenAppearance: () => themeModal.open(),
+    onOpenLobby: () => openLobby(),
     onPlayLocal: () => setupModal.open(options.getSetup()),
     onHostOnline: async (customCode) => {
       const code = await netSession.hostRoom(customCode);
@@ -230,6 +240,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
       setupModal.close();
       lobbyModal.close();
       victoryModal.close();
+      storeInspectorModal.close();
       homeModal.open();
     },
     onOpenHowToPlay: () => howToPlayModal.open(),
@@ -317,6 +328,20 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     );
   }
 
+  const closeAllModals = () => {
+    closeActiveColorPickerPopover();
+    avatarModal.close();
+    signatureStoreModal.close();
+    profilesModal.close();
+    howToPlayModal.close();
+    storeInspectorModal.close();
+    victoryModal.close();
+    themeModal.close();
+    homeModal.close();
+    setupModal.close();
+    lobbyModal.close();
+  };
+
   return {
     topbar,
     homeModal,
@@ -334,6 +359,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
     openLobby,
     syncTopbar,
     isAnyModalOpen,
+    closeAllModals,
     closeTopModal: () => {
       if (avatarModal.isOpen()) return avatarModal.close();
       if (signatureStoreModal.isOpen()) return signatureStoreModal.close();

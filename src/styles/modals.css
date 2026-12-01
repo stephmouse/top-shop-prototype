@@ -523,7 +523,10 @@ body:has(.setup-backdrop:not([hidden])) {
   color: var(--tint-warn-ink);
 }
 
-.profiles-backdrop {
+.profiles-backdrop,
+.signature-backdrop,
+.howto-backdrop,
+.theme-backdrop {
   z-index: 60;
 }
 

@@ -11,6 +11,7 @@ import {
   loadManualMatchSlot, parseSetupConfigJson, sanitizeMatchSetup, saveStoredSetup,
 } from './persistence';
 import type { MatchSetupData, SavedMatchEnvelope } from './persistence';
+import { closeActiveColorPickerPopover, isColorPickerOpenIn, onColorPickerPopoverClose } from './colorPickerButton';
 import { getGuestPeerForSeat, renderSetupPlayersList } from './setupPlayersView';
 import type { SetupOnlineContext } from './setupPlayersView';
 import { isEditingFormControl } from './playerProfile';
@@ -280,6 +281,7 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
   }
 
   function syncForm(): void {
+    closeActiveColorPickerPopover(true);
     const online = options.getOnlineContext?.();
     lastOnlineFingerprint = getOnlineFingerprint(online);
     pendingRefresh = false;
@@ -324,6 +326,7 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     backdrop.hidden = false;
   };
   const close = (): void => {
+    closeActiveColorPickerPopover();
     pendingRefresh = false;
     visible = false;
     backdrop.hidden = true;
@@ -403,15 +406,18 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     close();
   });
 
+  const flushPendingRefresh = (): void => {
+    if (!visible || !pendingRefresh) return;
+    if (isEditingFormControl(modal) || isColorPickerOpenIn(modal)) return;
+    captureFormInputs();
+    syncForm();
+  };
+
   modal.addEventListener('focusout', () => {
     if (!visible || !pendingRefresh) return;
-    window.setTimeout(() => {
-      if (visible && pendingRefresh && !isEditingFormControl(modal)) {
-        captureFormInputs();
-        syncForm();
-      }
-    }, 0);
+    window.setTimeout(flushPendingRefresh, 0);
   });
+  onColorPickerPopoverClose(flushPendingRefresh);
 
   syncForm();
   return {
@@ -422,7 +428,7 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     refresh: () => {
       if (!visible) return;
       if (getOnlineFingerprint(options.getOnlineContext?.()) === lastOnlineFingerprint) return;
-      if (isEditingFormControl(modal)) {
+      if (isEditingFormControl(modal) || isColorPickerOpenIn(modal)) {
         pendingRefresh = true;
         return;
       }

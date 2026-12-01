@@ -2,7 +2,7 @@
   position: fixed;
   top: 78px;
   left: 50%;
-  z-index: 45;
+  z-index: 35;
   pointer-events: none;
   min-width: 215px;
   border-radius: 10px;
@@ -56,7 +56,7 @@
   position: fixed;
   top: 98px;
   left: 50%;
-  z-index: 46;
+  z-index: 36;
   pointer-events: none;
   max-width: min(440px, 90vw);
   padding: 12px 20px 13px;

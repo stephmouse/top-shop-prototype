@@ -6,13 +6,22 @@ import type { StageId } from '../config/maps';
 import { formatCalendarDate } from '../engine/eventDraw';
 import type { GameState } from '../engine/types';
 import { normalizeRoomCode } from '../net/protocol';
+import type { NetRole } from '../net/protocol';
+import { closeActiveColorPickerPopover, isColorPickerOpenIn, onColorPickerPopoverClose } from './colorPickerButton';
 import { addLobbySection, mk, mkBtn } from './lobbyRoomView';
-import { createProfileEditorRow, isMatchInProgress } from './playerProfile';
+import { createProfileEditorRow, isEditingFormControl, isMatchInProgress } from './playerProfile';
 import type { UserProfile } from './playerProfile';
+
+export interface HomeOnlineContext {
+  role: NetRole;
+  roomCode: string | null;
+  peerCount: number;
+}
 
 export interface HomeModalOptions {
   getState: () => GameState;
   getProfile: () => UserProfile;
+  getOnlineContext?: () => HomeOnlineContext;
   onUpdateProfile: (next: UserProfile) => void;
   onEditAvatar?: (current: AvatarSpec, color: string, onSave: (next: AvatarSpec) => void, title?: string) => void;
   onEditSignatureStore?: (
@@ -24,6 +33,7 @@ export interface HomeModalOptions {
   onOpenProfiles?: (current: UserProfile, onApply: (next: UserProfile) => void, title?: string) => void;
   onOpenHowToPlay?: () => void;
   onOpenAppearance?: () => void;
+  onOpenLobby?: () => void;
   onPlayLocal: () => void;
   onHostOnline: (customCode: string) => Promise<string>;
   onJoinOnline: (roomCode: string, profile: UserProfile) => Promise<void>;
@@ -51,6 +61,7 @@ function mkCodeField(value: string, maxLength: number, placeholder: string, onCo
 export function createHomeModal(options: HomeModalOptions): HomeModalController {
   let visible = false;
   let busy = false;
+  let pendingRefresh = false;
   let draftHostCode = '';
   let draftJoinCode = '';
 
@@ -62,7 +73,12 @@ export function createHomeModal(options: HomeModalOptions): HomeModalController 
 
   const statusEl = Object.assign(mk('div', 'setup-status'), { hidden: true });
   const bodyEl = mk('div', 'lobby-body');
-  const close = () => { visible = false; backdrop.hidden = true; };
+  const close = () => {
+    closeActiveColorPickerPopover();
+    pendingRefresh = false;
+    visible = false;
+    backdrop.hidden = true;
+  };
 
   const header = mk('div', 'setup-header home-hero');
   const titleWrap = mk('div', 'home-title-wrap');
@@ -89,8 +105,31 @@ export function createHomeModal(options: HomeModalOptions): HomeModalController 
   }
 
   function renderBody(): void {
+    closeActiveColorPickerPopover(true);
+    pendingRefresh = false;
     bodyEl.innerHTML = '';
     const profile = options.getProfile();
+    const online = options.getOnlineContext?.();
+    const isHosting = online?.role === 'host';
+
+    if (isHosting && online) {
+      const activeRoomSec = addLobbySection('Active Online Room');
+      const roomRow = mk('div', 'setup-row-between');
+      const guestLabel = `${online.peerCount} guest${online.peerCount === 1 ? '' : 's'} online`;
+      roomRow.append(
+        mk(
+          'span',
+          'setup-muted',
+          `Hosting room ${online.roomCode ?? ''} (${guestLabel}). Manage seats or disconnect in Online Lobby.`
+        ),
+        mkBtn('Open Online Lobby', () => {
+          close();
+          options.onOpenLobby?.();
+        }, 'primary')
+      );
+      activeRoomSec.appendChild(roomRow);
+      bodyEl.appendChild(activeRoomSec);
+    }
 
     const profSec = addLobbySection('Your Standee & Profile');
     profSec.appendChild(createProfileEditorRow({
@@ -122,47 +161,81 @@ export function createHomeModal(options: HomeModalOptions): HomeModalController 
         mk('div', 'setup-muted', `Players: ${names}`)
       );
       const btns = mk('div', 'setup-btn-row');
-      btns.append(
-        mkBtn('Resume Match', close, 'primary', busy),
-        mkBtn('Discard Save', () => {
-          options.onDiscardResume();
-          showStatus('Cleared previous match.');
-          renderBody();
-        }, '', busy)
-      );
+      btns.append(mkBtn('Resume Match', close, 'primary', busy));
+      if (!isHosting) {
+        btns.append(
+          mkBtn('Discard Save', () => {
+            options.onDiscardResume();
+            showStatus('Cleared previous match.');
+            renderBody();
+          }, '', busy)
+        );
+      }
       row.append(info, btns);
       resumeSec.appendChild(row);
+      if (isHosting) {
+        resumeSec.appendChild(mk('div', 'setup-muted', 'Use Match Setup to start a new match with connected guests.'));
+      }
       bodyEl.appendChild(resumeSec);
     }
 
     const grid = mk('div', 'home-actions-grid');
 
-    const localCard = addLobbySection('Play Local Match', 'home-action-card');
+    const localCard = addLobbySection(isHosting ? 'Match Setup & Rules' : 'Play Local Match', 'home-action-card');
     localCard.append(
-      mk('p', 'setup-muted home-card-desc', 'Pass-and-play on this device for 2–8 players with custom map & rules.'),
+      mk(
+        'p',
+        'setup-muted home-card-desc',
+        isHosting
+          ? 'Change map, rules, or start a new match with your connected guests.'
+          : 'Pass-and-play on this device for 2–8 players with custom map & rules.'
+      ),
       mkBtn('Match Setup & Play', () => { close(); options.onPlayLocal(); }, 'primary', busy)
     );
 
     const hostCard = addLobbySection('Host Online Session', 'home-action-card');
-    hostCard.appendChild(mk('p', 'setup-muted home-card-desc', 'Start a private P2P room and mix local couch players with online friends.'));
-    const hostInput = mkCodeField(draftHostCode, 8, 'Room code (blank = random)', (c) => { draftHostCode = c; });
-    const triggerHost = () => {
-      if (busy) return;
-      busy = true;
-      showStatus('Creating online room...');
-      renderBody();
-      options.onHostOnline(draftHostCode).then(
-        () => { busy = false; showStatus(''); close(); },
-        (err: Error) => { busy = false; showStatus(err.message || 'Failed to host room.', true); renderBody(); }
+    if (isHosting && online) {
+      hostCard.append(
+        mk(
+          'p',
+          'setup-muted home-card-desc',
+          `Room ${online.roomCode ?? ''} is already live. Manage seats, invite link, or disconnect in Online Lobby.`
+        ),
+        mkBtn('Open Online Lobby', () => {
+          close();
+          options.onOpenLobby?.();
+        }, 'primary')
       );
-    };
-    hostCard.append(hostInput, mkBtn(busy ? 'Connecting...' : 'Host Online Room', triggerHost, 'primary', busy));
+    } else {
+      hostCard.appendChild(mk('p', 'setup-muted home-card-desc', 'Start a private P2P room and mix local couch players with online friends.'));
+      const hostInput = mkCodeField(draftHostCode, 8, 'Room code (blank = random)', (c) => { draftHostCode = c; });
+      const triggerHost = () => {
+        if (busy || options.getOnlineContext?.().role === 'host') return;
+        busy = true;
+        showStatus('Creating online room...');
+        renderBody();
+        options.onHostOnline(draftHostCode).then(
+          () => { busy = false; showStatus(''); close(); },
+          (err: Error) => { busy = false; showStatus(err.message || 'Failed to host room.', true); renderBody(); }
+        );
+      };
+      hostCard.append(hostInput, mkBtn(busy ? 'Connecting...' : 'Host Online Room', triggerHost, 'primary', busy));
+    }
 
     const joinCard = addLobbySection('Join Online Room', 'home-action-card');
-    joinCard.appendChild(mk('p', 'setup-muted home-card-desc', 'Enter a host code to join with your profile & standee above.'));
+    joinCard.append(
+      mk(
+        'p',
+        'setup-muted home-card-desc',
+        isHosting
+          ? 'Disconnect from your hosted room in Online Lobby before joining another room.'
+          : 'Enter a host code to join with your profile & standee above.'
+      )
+    );
     const joinInput = mkCodeField(draftJoinCode, 12, 'Enter Code (e.g. 7K9P2M)', (c) => { draftJoinCode = c; });
+    if (isHosting) joinInput.disabled = true;
     const triggerJoin = () => {
-      if (busy) return;
+      if (busy || options.getOnlineContext?.().role === 'host') return;
       busy = true;
       showStatus(`Joining room ${draftJoinCode || '...'}...`);
       renderBody();
@@ -171,25 +244,44 @@ export function createHomeModal(options: HomeModalOptions): HomeModalController 
         (err: Error) => { busy = false; showStatus(err.message || 'Failed to join room.', true); renderBody(); }
       );
     };
-    joinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !busy) triggerJoin(); });
-    joinCard.append(joinInput, mkBtn(busy ? 'Connecting...' : 'Join Room', triggerJoin, 'primary', busy));
+    joinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !busy && !isHosting) triggerJoin(); });
+    joinCard.append(joinInput, mkBtn(busy ? 'Connecting...' : 'Join Room', triggerJoin, 'primary', busy || isHosting));
 
     grid.append(localCard, hostCard, joinCard);
     bodyEl.appendChild(grid);
   }
 
+  const flushPendingRefresh = (): void => {
+    if (!visible || !pendingRefresh) return;
+    if (isEditingFormControl(bodyEl) || isColorPickerOpenIn(bodyEl)) return;
+    renderBody();
+  };
+
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  bodyEl.addEventListener('focusout', () => {
+    if (!visible || !pendingRefresh) return;
+    window.setTimeout(flushPendingRefresh, 0);
+  });
+  onColorPickerPopoverClose(flushPendingRefresh);
 
   return {
     el: backdrop,
     open: () => {
       showStatus('');
+      pendingRefresh = false;
       visible = true;
       backdrop.hidden = false;
       renderBody();
     },
     close,
     isOpen: () => visible,
-    refresh: () => { if (visible) renderBody(); },
+    refresh: () => {
+      if (!visible) return;
+      if (isEditingFormControl(bodyEl) || isColorPickerOpenIn(bodyEl)) {
+        pendingRefresh = true;
+        return;
+      }
+      renderBody();
+    },
   };
 }

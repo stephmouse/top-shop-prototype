@@ -104,7 +104,7 @@ const netSession = createMultiplayerSession({
     moveDriver.clearAckTimer();
     moveDriver.clearAwaitingAck();
     if (netSession.getRole() === 'offline' && !modals.lobbyModal.isOpen() && !modals.homeModal.isOpen()) {
-      modals.setupModal.close();
+      modals.closeAllModals();
       modals.lobbyModal.open();
     }
     modals.lobbyModal.showStatus(msg, true);
