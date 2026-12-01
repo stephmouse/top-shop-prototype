@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getDefaultAvatarForSeat } from '../src/config/avatarTypes';
+import { createSpeciesPreset, getDefaultAvatarForSeat } from '../src/config/avatarTypes';
 import { applyAction, createInitialGameState } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { createHostRouter } from '../src/net/hostRouter';
@@ -550,5 +550,30 @@ describe('hostRouter security and session flows', () => {
 
     h.router.syncHostState(renamed);
     expect(h.router.isRemotePencilSpinning()).toBe(false);
+  });
+
+  it('syncs full guest standee and clears walkSound when unset (Bug 3.3)', () => {
+    const h = createHarness();
+    const tokenA = 'secret_token_alpha_001';
+    const connA = h.openMockConn();
+    const dolphin = { ...createSpeciesPreset('dolphin'), walkSound: 'honk' as const };
+
+    h.router.handleClientMessage(
+      { type: 'HELLO', clientToken: tokenA, name: 'Alice', color: '#3498db', avatar: dolphin },
+      connA.sender
+    );
+
+    expect(h.getState().players[1]?.avatar?.species).toBe('dolphin');
+    expect(h.getState().players[1]?.avatar?.walkSound).toBe('honk');
+
+    // Updating guest standee to another species with no walkSound updates species and clears walkSound
+    const robin = createSpeciesPreset('robin');
+    h.router.handleClientMessage(
+      { type: 'UPDATE_PROFILE', clientToken: tokenA, name: 'Alice', color: '#3498db', avatar: robin },
+      connA.sender
+    );
+
+    expect(h.getState().players[1]?.avatar?.species).toBe('robin');
+    expect(h.getState().players[1]?.avatar?.walkSound).toBeUndefined();
   });
 });

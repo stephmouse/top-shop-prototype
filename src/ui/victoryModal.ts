@@ -351,8 +351,12 @@ export function createVictoryModal(options: VictoryModalOptions): VictoryModalCo
 
         const awardsList = mk('div', 'victory-player-award-list');
         for (const award of awardsByPlayerId.get(player.id) ?? []) {
+          const subText =
+            award.isTied && award.tiedWithNames && award.tiedWithNames.length > 0
+              ? `${award.subtitle} · Tied with ${award.tiedWithNames.join(', ')}`
+              : award.subtitle;
           const card = mk('div', `victory-award-card${award.isFallback ? ' is-fallback' : ''}`);
-          card.title = award.subtitle;
+          card.title = subText;
           const top = mk('div', 'victory-award-top');
           const valSpan = mk('span', `victory-award-val${award.isFallback ? ' is-fallback' : ''}`, '');
           setMoneyText(valSpan, award.isTied ? `Tied · ${award.valueLabel}` : award.valueLabel);
@@ -361,7 +365,7 @@ export function createVictoryModal(options: VictoryModalOptions): VictoryModalCo
             mk('strong', 'victory-award-title', award.title),
             valSpan
           );
-          card.append(top, mk('div', 'victory-award-sub', award.subtitle));
+          card.append(top, mk('div', 'victory-award-sub', subText));
           awardsList.appendChild(card);
         }
 

@@ -55,6 +55,33 @@ describe('wire state compaction, heartbeat, and guided-walk ack resilience', () 
         players: [{ ...wire.players[0]!, tileId: 'missing_tile' }, wire.players[1]!],
       })
     ).toBe(false);
+    expect(isValidWireGameState({ ...wire, phase: 'BAD_PHASE' })).toBe(false);
+    expect(isValidWireGameState({ ...wire, roundStartPlayerIndex: 99 })).toBe(false);
+    expect(
+      isValidWireGameState({
+        ...wire,
+        players: [{ ...wire.players[0]!, cash: Number.NaN }, wire.players[1]!],
+      })
+    ).toBe(false);
+    const firstShopKey = Object.keys(wire.shops)[0]!;
+    expect(
+      isValidWireGameState({
+        ...wire,
+        shops: { ...wire.shops, [firstShopKey]: { ...wire.shops[firstShopKey]!, level: 9 } },
+      })
+    ).toBe(false);
+    expect(
+      isValidWireGameState({
+        ...wire,
+        players: [
+          {
+            ...wire.players[0]!,
+            signatureStore: { name: 'Bad', iconId: 'sparkles', accent: '#facc15', itemNames: null as never },
+          },
+          wire.players[1]!,
+        ],
+      })
+    ).toBe(false);
 
     const roster = createDefaultRoster('ROOM42', 2);
     expect(isValidClientMessage({ type: 'PING', clientToken: 'tok_12345', ts: 123456 })).toBe(true);

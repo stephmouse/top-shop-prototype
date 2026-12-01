@@ -576,4 +576,63 @@ describe('bank rewards, paydays, events, rubber-banding, and calendar', () => {
     expect(getShopTotalStock(roomAfter.shops.shop_1_1!)).toBe(3);
     expect(roomAfter.shops.shop_1_1!.stock).toEqual({ [t2Item.id]: 2, [t1Dearest.id]: 1 });
   });
+
+  it('records shopsStolen, shopsLostToTheft, and storesOpened for bank_48_upgrade_own_l4 (Bug 3.1)', () => {
+    const base = createInitialGameState(PLAYERS, { startingCash: 3000, startingPlayer: 0 }, 77, 'stage_0');
+    const segShops = Object.values(base.shops).filter((s) => s.segmentId === base.shops.shop_1_1!.segmentId);
+    expect(segShops.length).toBeGreaterThanOrEqual(2);
+    const updatedShops = { ...base.shops };
+    // Clear all segments first so only our test segment is eligible for upgradeOwnSegmentToChain
+    updatedShops[segShops[0]!.id] = {
+      ...segShops[0]!,
+      ownerId: 'p_1',
+      storeTypeId: 'bakery',
+      level: 1,
+      stock: { [STORE_TYPES.bakery!.items[0]!.id]: 1 },
+    };
+    updatedShops[segShops[1]!.id] = {
+      ...segShops[1]!,
+      ownerId: 'p_2',
+      storeTypeId: 'pancake_house',
+      level: 1,
+      stock: { [STORE_TYPES.pancake_house!.items[0]!.id]: 1 },
+    };
+    const vacantCount = segShops.length - 2;
+
+    const bankState: GameState = {
+      ...base,
+      phase: 'BANK_MENU',
+      players: base.players.map((p, i) => (i === 0 ? { ...p, points: 99 } : p)),
+      shops: updatedShops,
+    };
+    const next = applyAction(bankState, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_48_upgrade_own_l4' });
+    expect(next.matchStats?.p_1?.shopsStolen).toBe(1);
+    expect(next.matchStats?.p_2?.shopsLostToTheft).toBe(1);
+    expect(next.matchStats?.p_1?.storesOpened ?? 0).toBe(vacantCount);
+  });
+
+  it('guarantees bank_40_shuffle_cash changes cash when live players have distinct cash (Bug 3.2)', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const base = createInitialGameState(PLAYERS, { startingCash: 3000, startingPlayer: 0 }, seed, 'stage_0');
+      const bankState: GameState = {
+        ...base,
+        phase: 'BANK_MENU',
+        players: base.players.map((p, i) =>
+          i === 0 ? { ...p, cash: 3000, points: 99 } : { ...p, cash: 4500 }
+        ),
+      };
+      const next = applyAction(bankState, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_40_shuffle_cash' });
+      expect(next.players[0]!.cash).toBe(4500);
+      expect(next.players[1]!.cash).toBe(3000);
+    }
+
+    // Equal cash across all players remains a safe no-op without errors.
+    const sameBase = createInitialGameState(PLAYERS, { startingCash: 3000, startingPlayer: 0 }, 5, 'stage_0');
+    const sameAfter = applyAction(
+      { ...sameBase, phase: 'BANK_MENU', players: sameBase.players.map((p, i) => (i === 0 ? { ...p, points: 99 } : p)) },
+      { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_40_shuffle_cash' }
+    );
+    expect(sameAfter.players[0]!.cash).toBe(3000);
+    expect(sameAfter.players[1]!.cash).toBe(3000);
+  });
 });

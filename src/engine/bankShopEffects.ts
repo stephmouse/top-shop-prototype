@@ -404,12 +404,20 @@ export function applyBankShopEffect(ctx: BankEffectContext): GameState | null {
       seed = picked.nextSeed;
       const nextShops = upgradeOwnSegmentToChain({ ...state, shops: ctx.shops }, picked.value.id, active.id);
       const nextLevel = nextShops[picked.value.id]?.level ?? 4;
+      const statUpdates = collectTransferDeltas(ctx.shops, nextShops, active.id, 'stolen');
+      let openedCount = 0;
+      for (const [id, oldShop] of Object.entries(ctx.shops)) {
+        if (!oldShop.ownerId && nextShops[id]?.ownerId === active.id) openedCount += 1;
+      }
+      if (openedCount > 0) statUpdates.push([active.id, { storesOpened: openedCount }]);
       return resumeAfterPostAction(
         buildResultState(
           ctx,
           `Upgraded ${formatShopRef(state, picked.value)} segment to L${nextLevel} chain!`,
           nextShops,
-          seed
+          seed,
+          ctx.players,
+          statUpdates
         )
       );
     }

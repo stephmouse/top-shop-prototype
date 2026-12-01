@@ -347,3 +347,27 @@ describe('selectChartXTickIndices', () => {
     expect(chosen).not.toContain(8);
   });
 });
+
+describe('Pass 1b Victory Award tie co-winner metadata (Bug 3.6)', () => {
+  it('populates tiedWithNames on Pass 1b tied awards', () => {
+    const base = makeState(['Alice', 'Bob', 'Carol']);
+    const state: GameState = {
+      ...base,
+      players: base.players.map((p, idx) =>
+        idx === 0 ? { ...p, cash: 10000 } : idx === 1 ? { ...p, cash: 5000 } : { ...p, cash: 3000 }
+      ),
+      matchStats: {
+        // Alice wins sales_superstar outright in Pass 1a, and ties with Bob on eventMisses (Pass 1b for Bob)
+        p_1: { salesRevenue: 2400, eventMisses: 3 },
+        p_2: { eventMisses: 3 },
+        p_3: {},
+      },
+    };
+    const cols = computePlayerAwards(state);
+    const bobCol = cols.find((c) => c.playerId === 'p_2');
+    const swingAndMiss = bobCol?.awards.find((a) => a.id === 'swing_and_miss');
+    expect(swingAndMiss).toBeDefined();
+    expect(swingAndMiss?.isTied).toBe(true);
+    expect(swingAndMiss?.tiedWithNames).toEqual(['Alice']);
+  });
+});

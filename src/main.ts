@@ -1,7 +1,7 @@
 import type { GameAction } from './engine/actions';
 import { applyAction, createInitialGameState } from './engine/state';
 import type { GameState } from './engine/types';
-import { HOST_TOKEN } from './net/protocol';
+import { HEX_COLOR_RE, HOST_TOKEN } from './net/protocol';
 import { classifyRemoteStateTransition, createMultiplayerSession } from './net/session';
 import { createAppModals } from './ui/appModals';
 import type { AppModals } from './ui/appModals';
@@ -139,7 +139,22 @@ function commitMatchState(nextState: GameState, nextSetup: MatchSetupData): void
 function startMatchFromSetup(setup: MatchSetupData): void {
   const clean = sanitizeMatchSetup(setup) ?? currentSetup;
   const seed = Date.now() & 0xffffff;
-  commitMatchState(createInitialGameState(clean.players, clean.config, seed, clean.stageId), clean);
+  const roster = netSession.getRole() === 'host' ? netSession.getRoster() : null;
+  const initialPlayers = roster
+    ? clean.players.map((p, idx) => {
+        const ownerId = roster.seatOwners[idx];
+        const peer = ownerId && ownerId !== HOST_TOKEN ? roster.peers.find((r) => r.id === ownerId) : undefined;
+        if (!peer) return p;
+        return {
+          ...p,
+          name: peer.name.trim() || p.name,
+          color: HEX_COLOR_RE.test(peer.color) ? peer.color : p.color,
+          avatar: peer.avatar ?? p.avatar,
+          signatureStore: peer.signatureStore ?? p.signatureStore,
+        };
+      })
+    : clean.players;
+  commitMatchState(createInitialGameState(initialPlayers, clean.config, seed, clean.stageId), clean);
 }
 
 function loadSavedState(saved: GameState): void {

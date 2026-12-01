@@ -185,13 +185,40 @@ export function handleRedeemBankReward(
 
     case 'shuffle_all_cash': {
       const liveIdxs = players.map((p, i) => (p.isBankrupt ? -1 : i)).filter((i) => i >= 0);
-      const cashPool = liveIdxs.map((i) => players[i]!.cash);
+      const originalCash = liveIdxs.map((i) => players[i]!.cash);
+      const cashPool = [...originalCash];
       for (let i = cashPool.length - 1; i > 0; i--) {
         const r = randomInt(seed, 0, i);
         seed = r.nextSeed;
         const tmp = cashPool[i]!;
         cashPool[i] = cashPool[r.value]!;
         cashPool[r.value] = tmp;
+      }
+      // Purposeful design choice (may differ from original PS1 behavior): when live players hold distinct cash,
+      // guarantee at least one cash change so spending 17 points on Shuffle All Cash is never a complete no-op.
+      if (
+        cashPool.length >= 2 &&
+        new Set(originalCash).size > 1 &&
+        cashPool.every((c, idx) => c === originalCash[idx])
+      ) {
+        if (cashPool.length === 2) {
+          const tmp = cashPool[0]!;
+          cashPool[0] = cashPool[1]!;
+          cashPool[1] = tmp;
+        } else {
+          const pickA = randomInt(seed, 0, cashPool.length - 1);
+          seed = pickA.nextSeed;
+          const a = pickA.value;
+          const partnerIdxs = cashPool
+            .map((c, idx) => (c !== cashPool[a] ? idx : -1))
+            .filter((idx) => idx >= 0);
+          const pickB = randomInt(seed, 0, partnerIdxs.length - 1);
+          seed = pickB.nextSeed;
+          const b = partnerIdxs[pickB.value]!;
+          const tmp = cashPool[a]!;
+          cashPool[a] = cashPool[b]!;
+          cashPool[b] = tmp;
+        }
       }
       liveIdxs.forEach((pIdx, k) => {
         players[pIdx] = { ...players[pIdx]!, cash: cashPool[k]! };

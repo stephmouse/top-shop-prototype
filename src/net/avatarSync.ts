@@ -1,4 +1,4 @@
-import { isValidCustomImageDataUrl } from '../config/avatarTypes';
+import { isValidCustomImageDataUrl, sanitizeAvatarSpec, stripAvatarCustomImage } from '../config/avatarTypes';
 import { sanitizeSignatureStore } from '../config/signatureStore';
 import { MAX_PLAYERS } from '../config/balance';
 import type { GameState } from '../engine/types';
@@ -24,15 +24,13 @@ export function applyPeerSeatProfiles(state: GameState, roster: RoomRoster | nul
     if (!peer) return player;
     const nextName = peer.name.trim() || player.name;
     const nextColor = HEX_COLOR_RE.test(peer.color) ? peer.color : player.color;
-    const peerWalk = peer.avatar?.walkSound;
-    const walkChanged = peerWalk !== undefined && peerWalk !== player.avatar?.walkSound;
+    const nextAvatar = peer.avatar ? stripAvatarCustomImage(sanitizeAvatarSpec(peer.avatar, idx)) : player.avatar;
+    const avatarChanged = JSON.stringify(nextAvatar ?? null) !== JSON.stringify(player.avatar ?? null);
     const peerSig = sanitizeSignatureStore(peer.signatureStore);
     const sigChanged = !specsEqual(peerSig, player.signatureStore);
-    if (nextName === player.name && nextColor === player.color && !walkChanged && !sigChanged) return player;
+    if (nextName === player.name && nextColor === player.color && !avatarChanged && !sigChanged) return player;
     changed = true;
-    const nextAvatar =
-      walkChanged && player.avatar ? { ...player.avatar, walkSound: peerWalk } : player.avatar;
-    const { signatureStore: _oldSig, ...restPlayer } = player;
+    const { signatureStore: _oldSig, avatar: _oldAvatar, ...restPlayer } = player;
     return {
       ...restPlayer,
       name: nextName,

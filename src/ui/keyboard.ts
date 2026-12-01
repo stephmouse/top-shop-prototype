@@ -123,6 +123,7 @@ export function bindKeyboardControls({
       const pencilBtn = actionBox.querySelector<HTMLButtonElement>('[data-pencil-primary="true"]');
       if (pencilBtn) {
         stopHold();
+        if (e.key === ' ') e.preventDefault();
         if (!pencilBtn.disabled) { e.preventDefault(); pencilBtn.click(); }
         return;
       }
@@ -246,7 +247,11 @@ export function bindKeyboardControls({
       }
     }
 
-    if (!isMovingPhase(state.phase) || state.phase === 'ESCALATOR_RIDE' || state.phase === 'ESCALATOR_UNDO') return;
+    if (!isMovingPhase(state.phase)) return;
+    if (e.key === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+    }
+    if (state.phase === 'ESCALATOR_RIDE' || state.phase === 'ESCALATOR_UNDO') return;
 
     const active = getActivePlayer(state);
     const dirKey = keyToDirection(e.key);

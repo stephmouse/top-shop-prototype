@@ -178,6 +178,18 @@ describe('action validation, persistence sanitization, and engine purity', () =>
         players: [{ ...state.players[0]!, cash: Number.NaN }, state.players[1]!],
       })
     ).toBe(false);
+    expect(
+      isValidGameState({
+        ...state,
+        players: [
+          {
+            ...state.players[0]!,
+            signatureStore: { name: 'Bad', iconId: 'sparkles', accent: '#facc15', itemNames: null as never },
+          },
+          state.players[1]!,
+        ],
+      })
+    ).toBe(false);
     const firstShopKey = Object.keys(state.shops)[0]!;
     expect(
       isValidGameState({

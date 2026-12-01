@@ -1,5 +1,6 @@
 import { MAX_PLAYERS, MIN_PLAYERS } from '../config/balance';
 import { OFFICIAL_STAGES } from '../config/maps';
+import { isValidSignatureStore } from '../config/signatureStore';
 import { isValidWalkSoundStyle, MAX_WALK_SOUND_LAYERS } from '../config/walkSounds';
 import type { GameState } from '../engine/types';
 
@@ -89,6 +90,9 @@ function isValidPlayer(p: unknown, tilesObj: Record<string, unknown>): boolean {
   ) {
     return false;
   }
+  if (p.signatureStore !== undefined && !isValidSignatureStore(p.signatureStore)) {
+    return false;
+  }
   return true;
 }
 
@@ -110,8 +114,8 @@ function isValidAssetSnapshot(entry: unknown): boolean {
   return Object.values(entry.netWorthByPlayer).every(isFiniteNumber);
 }
 
-/** Validates persisted or imported GameState shape before trusting it in the UI. */
-export function isValidGameState(raw: unknown): raw is GameState {
+/** Validates GameState fields against an explicit `tilesObj` map (shared by full saves and compact wire states). */
+export function isValidGameStateCore(raw: unknown, tilesObj: Record<string, unknown>): boolean {
   if (!isRecord(raw)) return false;
   if (!isFiniteNumber(raw.seed)) return false;
   if (typeof raw.mapId !== 'string' || !OFFICIAL_STAGES.some((s) => s.id === raw.mapId)) return false;
@@ -159,7 +163,7 @@ export function isValidGameState(raw: unknown): raw is GameState {
     return false;
   }
 
-  if (!isRecord(raw.tiles) || !isRecord(raw.shops) || !isRecord(raw.segmentPools)) return false;
+  if (!isRecord(raw.shops)) return false;
   if (!Array.isArray(raw.log) || !Array.isArray(raw.moveHistory) || !Array.isArray(raw.eventChoices)) return false;
   if (!Array.isArray(raw.deliveredShopIdsThisTurn)) return false;
   if (
@@ -208,10 +212,15 @@ export function isValidGameState(raw: unknown): raw is GameState {
     return false;
   }
 
-  const tilesObj = raw.tiles;
   if (!raw.players.every((p) => isValidPlayer(p, tilesObj))) return false;
   if (!Object.values(raw.shops).every((s) => isValidShop(s, tilesObj))) return false;
   return true;
+}
+
+/** Validates persisted or imported GameState shape before trusting it in the UI. */
+export function isValidGameState(raw: unknown): raw is GameState {
+  if (!isRecord(raw) || !isRecord(raw.tiles) || !isRecord(raw.segmentPools)) return false;
+  return isValidGameStateCore(raw, raw.tiles);
 }
 
 export function parseAutoSavedMatch(raw: unknown): GameState | null {

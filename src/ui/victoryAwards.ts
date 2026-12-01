@@ -25,6 +25,7 @@ export interface PlayerAwardEntry {
   subtitle: string;
   valueLabel: string;
   isTied?: boolean;
+  tiedWithNames?: string[];
   isFallback?: boolean;
 }
 
@@ -478,7 +479,17 @@ function evaluateAwardCandidates(state: GameState): EvaluatedCandidate[] {
   return candidates;
 }
 
-function toPlayerEntry(candidate: EvaluatedCandidate): PlayerAwardEntry {
+function toPlayerEntry(
+  candidate: EvaluatedCandidate,
+  playerId: string,
+  nameById: ReadonlyMap<string, string>
+): PlayerAwardEntry {
+  const tiedWithNames = candidate.isTied
+    ? candidate.winnerIds
+        .filter((id) => id !== playerId)
+        .map((id) => nameById.get(id))
+        .filter((n): n is string => Boolean(n))
+    : [];
   return {
     id: candidate.spec.id,
     icon: candidate.spec.icon,
@@ -486,6 +497,7 @@ function toPlayerEntry(candidate: EvaluatedCandidate): PlayerAwardEntry {
     subtitle: candidate.spec.subtitle,
     valueLabel: candidate.valueLabel,
     ...(candidate.isTied ? { isTied: true } : {}),
+    ...(tiedWithNames.length > 0 ? { tiedWithNames } : {}),
   };
 }
 
@@ -563,10 +575,13 @@ export function computePlayerAwards(state: GameState): PlayerAwardsColumn[] {
   }
 
   // Pass 3: Ghost of the Mall fallback for any player with zero qualifying awards.
+  const nameById = new Map(state.players.map((p) => [p.id, p.name]));
   return standings.map((row) => {
     const picked = pickedByPlayer.get(row.player.id) ?? [];
     const awards =
-      picked.length > 0 ? picked.map(toPlayerEntry) : [{ ...GHOST_OF_THE_MALL }];
+      picked.length > 0
+        ? picked.map((candidate) => toPlayerEntry(candidate, row.player.id, nameById))
+        : [{ ...GHOST_OF_THE_MALL }];
     return {
       playerId: row.player.id,
       awards,
