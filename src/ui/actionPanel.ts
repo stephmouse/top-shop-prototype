@@ -375,9 +375,19 @@ function renderActionPanelBody(
         ? `Tied Winners: ${winners.join(' & ')}!`
         : `Winner: ${winners[0] ?? 'Unknown'}!`;
     stack.appendChild(msg);
+    const isGuestReadOnly = !viewOptions.onOpenSetup;
+    if (isGuestReadOnly) {
+      const waitNote = document.createElement('div');
+      waitNote.className = 'setup-muted';
+      waitNote.textContent = 'Waiting for host to start a new match…';
+      stack.appendChild(waitNote);
+    }
     if (viewOptions.onOpenVictory) {
       stack.appendChild(
-        createChoiceButton('🏆 View Match Results', viewOptions.onOpenVictory, { primary: true, confirm: true })
+        createChoiceButton('🏆 View Match Results', viewOptions.onOpenVictory, {
+          primary: !isGuestReadOnly,
+          confirm: !isGuestReadOnly,
+        })
       );
     }
     if (viewOptions.onOpenSetup) {

@@ -128,6 +128,22 @@ export function bindKeyboardControls({
       }
     }
 
+    if (
+      !isMovingPhase(state.phase) &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      (e.key === 'Escape' || e.key === 'Backspace')
+    ) {
+      const backBtn = actionBox.querySelector<HTMLButtonElement>('button[data-choice-back="true"]');
+      if (backBtn && !backBtn.disabled) {
+        stopHold();
+        e.preventDefault();
+        backBtn.click();
+        return;
+      }
+    }
+
     if ((e.key === 'Escape' || e.key === 'Backspace') && canCancelMove(state)) {
       stopHold();
       e.preventDefault();
@@ -227,14 +243,6 @@ export function bindKeyboardControls({
           }
           return;
         }
-      }
-      if (e.key === 'Escape') {
-        const btn = actionBox.querySelector<HTMLButtonElement>('button[data-choice-back="true"]');
-        if (btn && !btn.disabled) {
-          e.preventDefault();
-          btn.click();
-        }
-        return;
       }
     }
 

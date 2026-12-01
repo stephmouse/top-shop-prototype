@@ -18,11 +18,16 @@ const SETTLE_OVERSHOOT_DEG = 5.5;
 
 let activeRafId: number | null = null;
 let activeHoldTimerId: number | null = null;
+let activeSpinPhase: 'idle' | 'spinning' | 'stopping' | 'landed' = 'idle';
 let activeRemoteController: {
   isConnected: () => boolean;
   startSpin: () => void;
   stopOnFace: (face: PencilFace) => void;
 } | null = null;
+
+export function isPencilAnimationActive(): boolean {
+  return activeSpinPhase !== 'idle' || activeRafId !== null || activeHoldTimerId !== null;
+}
 
 export function cancelPencilAnimation(): void {
   if (activeRafId !== null) {
@@ -33,6 +38,7 @@ export function cancelPencilAnimation(): void {
     window.clearTimeout(activeHoldTimerId);
     activeHoldTimerId = null;
   }
+  activeSpinPhase = 'idle';
   activeRemoteController = null;
 }
 
@@ -131,6 +137,10 @@ export function renderPencilPanel(
   let stopDurationMs = isSlow ? 80 : 400;
 
   let spinPhase: 'idle' | 'spinning' | 'stopping' | 'landed' = 'idle';
+  const setSpinPhase = (next: typeof spinPhase) => {
+    spinPhase = next;
+    activeSpinPhase = next;
+  };
   let angleDeg = Math.floor(Math.random() * FACE_COUNT) * FACE_ANGLE;
   let lastTickSlot = Math.floor((angleDeg + FACE_ANGLE / 2) / FACE_ANGLE);
   let lastFrameTs = 0;
@@ -250,7 +260,7 @@ export function renderPencilPanel(
 
   const finishLanding = () => {
     if (activeRafId !== null) { cancelAnimationFrame(activeRafId); activeRafId = null; }
-    spinPhase = 'landed';
+    setSpinPhase('landed');
     stage.classList.remove('is-spinning', 'is-idle');
     stage.classList.add('is-landed');
     if (chosenFace === 'E') stage.classList.add('is-event-landed');
@@ -307,7 +317,7 @@ export function renderPencilPanel(
 
   const startRemoteSpin = () => {
     if (spinPhase === 'spinning') return;
-    spinPhase = 'spinning';
+    setSpinPhase('spinning');
     lastFrameTs = 0;
     lastTickSlot = Math.floor((angleDeg + FACE_ANGLE / 2) / FACE_ANGLE);
     idleHint.hidden = true;
@@ -320,7 +330,7 @@ export function renderPencilPanel(
 
   const startRemoteStop = (face: PencilFace) => {
     if (spinPhase === 'landed' && chosenFace === face) return;
-    spinPhase = 'stopping';
+    setSpinPhase('stopping');
     chosenFace = face;
     stopStartTs = performance.now();
     stopFromAngle = angleDeg;
@@ -346,7 +356,7 @@ export function renderPencilPanel(
 
   const triggerSpinOrStop = () => {
     if (spinPhase === 'idle') {
-      spinPhase = 'spinning';
+      setSpinPhase('spinning');
       lastFrameTs = 0;
       lastTickSlot = Math.floor((angleDeg + FACE_ANGLE / 2) / FACE_ANGLE);
       idleHint.hidden = true;
@@ -358,7 +368,7 @@ export function renderPencilPanel(
       options.onSpinChange?.(true);
       activeRafId = requestAnimationFrame(tick);
     } else if (spinPhase === 'spinning') {
-      spinPhase = 'stopping';
+      setSpinPhase('stopping');
       stopDurationMs = isSlow ? 80 : 400;
       stopStartTs = performance.now();
       stopFromAngle = angleDeg;

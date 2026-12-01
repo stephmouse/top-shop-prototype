@@ -8,6 +8,8 @@ import { addLobbySection, mk, mkBtn, renderActiveRoomView } from './lobbyRoomVie
 import {
   createProfileEditorRow,
   GUEST_PROFILE_STORAGE_KEY,
+  isEditingFormControl,
+  isMatchInProgress,
   loadUserProfile,
   saveUserProfile,
 } from './playerProfile';
@@ -61,6 +63,8 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
   let visible = false;
   let busy = false;
   let inviteMode = false;
+  let lastRenderFingerprint: string | null = null;
+  let pendingRefresh = false;
 
   const isInviteLocked = (): boolean =>
     visible && inviteMode && options.netSession.getRole() === 'offline';
@@ -173,7 +177,12 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
       runConnect(
         `Joining room ${draftJoinCode || '...'}...`,
         () => options.netSession.joinRoom(draftJoinCode, profile),
-        () => `Connected to room ${options.netSession.getRoomCode() ?? draftJoinCode}!`
+        () => {
+          const code = options.netSession.getRoomCode() ?? draftJoinCode;
+          return options.getState().phase === 'GAME_OVER'
+            ? `Connected to room ${code}! Previous match finished — waiting for host to start a new match.`
+            : `Connected to room ${code}!`;
+        }
       );
     };
     joinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !busy) triggerJoin(); });
@@ -187,7 +196,33 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
     }
   }
 
+  function getLobbyFingerprint(): string {
+    const role = options.netSession.getRole();
+    const roster = options.netSession.getRoster();
+    const state = options.getState();
+    return JSON.stringify({
+      role,
+      busy,
+      inviteLocked: isInviteLocked(),
+      roster,
+      avatarKeys: Object.entries(options.netSession.getCustomAvatars())
+        .map(([k, v]) => [k, v.length])
+        .sort(),
+      gameOver: state.phase === 'GAME_OVER',
+      inProgress: isMatchInProgress(state),
+      players: state.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        avatar: p.avatar,
+        signatureStore: p.signatureStore,
+      })),
+    });
+  }
+
   function renderBody(): void {
+    lastRenderFingerprint = getLobbyFingerprint();
+    pendingRefresh = false;
     bodyEl.innerHTML = '';
     const role = options.netSession.getRole();
     const roster = options.netSession.getRoster();
@@ -225,20 +260,40 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
     if (e.target === backdrop && !isInviteLocked()) close();
   });
 
+  bodyEl.addEventListener('focusout', () => {
+    if (!visible || !pendingRefresh) return;
+    window.setTimeout(() => {
+      if (visible && pendingRefresh && !isEditingFormControl(bodyEl)) renderBody();
+    }, 0);
+  });
+
   return {
     el: backdrop,
     open: (prefillRoomCode, nextInviteMode = false) => {
       profile = loadUserProfile(options.getDefaultProfile());
       if (prefillRoomCode) draftJoinCode = normalizeRoomCode(prefillRoomCode);
       inviteMode = Boolean(nextInviteMode);
+      lastRenderFingerprint = null;
+      pendingRefresh = false;
       visible = true;
       backdrop.hidden = false;
       renderBody();
     },
-    close,
+    close: () => {
+      pendingRefresh = false;
+      close();
+    },
     isOpen: () => visible,
     isDismissBlocked: isInviteLocked,
-    refresh: () => { if (visible) renderBody(); },
+    refresh: () => {
+      if (!visible) return;
+      if (getLobbyFingerprint() === lastRenderFingerprint) return;
+      if (isEditingFormControl(bodyEl)) {
+        pendingRefresh = true;
+        return;
+      }
+      renderBody();
+    },
     showStatus,
   };
 }

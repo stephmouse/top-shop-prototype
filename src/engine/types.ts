@@ -163,6 +163,7 @@ export interface MatchConfig {
 }
 
 export interface PurchaseReceipt {
+  receiptId?: number;
   buyerId: string;
   ownerId: string;
   shopId: string;

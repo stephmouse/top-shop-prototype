@@ -185,6 +185,7 @@ export function handleBuyRivalItems(state: GameState, itemIds: string[]): GameSt
 
   const updatedShop: Shop = { ...shop, stock: nextStock };
   const lastPurchaseReceipt: PurchaseReceipt = {
+    receiptId: (state.lastPurchaseReceipt?.receiptId ?? 0) + 1,
     buyerId: active.id,
     ownerId,
     shopId: shop.id,

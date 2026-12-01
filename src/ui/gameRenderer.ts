@@ -13,11 +13,11 @@ import { createFxOverlay } from './fxOverlay';
 import type { TokenMoveHint } from './hudView';
 import { renderMatchLog } from './matchLogView';
 import type { MovementDriver } from './movementDriver';
-import { updateRemotePencil } from './pencilView';
+import { isPencilAnimationActive, updateRemotePencil } from './pencilView';
 import { resetPlayersHudCache, stageCashbackHud } from './playerCardView';
 import { renderRouteOverlay } from './routeOverlay';
 import type { SoundFxController } from './soundFx';
-import { diffGameStates } from './stateDiff';
+import { diffGameStates, isCosmeticProfileOnlyChange } from './stateDiff';
 import type { VisualEvent } from './stateDiff';
 import { getDisplayPlayerColor } from './themeConfig';
 import { createTurnCueTracker } from './turnCue';
@@ -38,7 +38,6 @@ export interface GameRendererOptions {
   onInspectShop?: (shopId: string) => void;
   syncTopbar: () => void;
   onRefreshModals: () => void;
-  onRefreshSetupModal: () => void;
   initialShowRoutes?: boolean;
 }
 
@@ -248,13 +247,7 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     );
   }
 
-  function renderActionBox(
-    canAct: boolean,
-    remoteSpin = netSession.isRemotePencilSpinning(),
-    remoteStop = netSession.getRemotePencilStopFace()
-  ): void {
-    const state = options.getState();
-    const reconnecting = netSession.isReconnecting();
+  function syncActionBoxTurnAccent(canAct: boolean, state = options.getState()): void {
     const isLocalTurnNow = canAct && state.phase !== 'GAME_OVER';
     if (isLocalTurnNow) {
       const turnColor = getDisplayPlayerColor(state.activePlayerIndex, getActivePlayer(state).color);
@@ -264,6 +257,16 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
       actionBox.classList.remove('is-your-turn-box');
       actionBox.style.removeProperty('--active-turn-color');
     }
+  }
+
+  function renderActionBox(
+    canAct: boolean,
+    remoteSpin = netSession.isRemotePencilSpinning(),
+    remoteStop = netSession.getRemotePencilStopFace()
+  ): void {
+    const state = options.getState();
+    const reconnecting = netSession.isReconnecting();
+    syncActionBoxTurnAccent(canAct, state);
     lastRenderedCanAct = canAct;
     lastRenderedRemoteSpin = remoteSpin;
     lastRenderedRemoteStop = remoteStop;
@@ -468,13 +471,24 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
         }
       }
 
-      renderActionBox(canAct);
+      const reconnecting = netSession.isReconnecting();
+      const cosmeticOnly = isCosmeticProfileOnlyChange(prev, state);
+      const preserveActionBox =
+        cosmeticOnly &&
+        canAct === lastRenderedCanAct &&
+        reconnecting === lastRenderedReconnecting &&
+        state.phase !== 'GAME_OVER' &&
+        (state.phase !== 'ROLL_PENCIL' || isPencilAnimationActive());
+      if (preserveActionBox) {
+        syncActionBoxTurnAccent(canAct, state);
+      } else {
+        renderActionBox(canAct);
+      }
       if (prev && prev.activePlayerIndex !== state.activePlayerIndex && canAct && mobileBottomTab !== 'actions') {
         setMobileBottomTab('actions');
       }
       turnCue.sync(state, canAct);
       renderMatchLog(logBox, state);
-      options.onRefreshSetupModal();
       moveDriver.scheduleTick();
 
       if (prev && prev.phase !== 'GAME_OVER' && state.phase === 'GAME_OVER') {

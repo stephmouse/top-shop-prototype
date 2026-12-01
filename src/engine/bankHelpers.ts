@@ -236,9 +236,8 @@ export function autoStockOwnShops(
     if (!def) continue;
 
     const maxCap = STORE_CAPACITY_BY_LEVEL[shop.level];
-    const unlocked = [...def.items]
-      .filter((i) => i.tier <= shop.level)
-      .sort((a, b) => a.wholesaleCost - b.wholesaleCost);
+    const allByCost = [...def.items].sort((a, b) => a.wholesaleCost - b.wholesaleCost);
+    const unlocked = allByCost.filter((i) => i.tier <= shop.level);
     const cheapest = unlocked[0];
     const dearest = unlocked[unlocked.length - 1];
     if (!cheapest || !dearest) continue;
@@ -253,18 +252,33 @@ export function autoStockOwnShops(
       }
     } else if (mode === 'costly_one') {
       const stock = { ...shop.stock };
-      if (getShopTotalStock(shop) >= maxCap) {
-        for (const item of unlocked) {
-          if ((stock[item.id] ?? 0) > 0) {
-            stock[item.id] = (stock[item.id] ?? 1) - 1;
-            break;
-          }
-        }
+      const total = getShopTotalStock(shop);
+      if (total >= maxCap) {
+        const victim = allByCost.find((item) => (stock[item.id] ?? 0) > 0);
+        if (!victim || victim.wholesaleCost >= dearest.wholesaleCost) continue;
+        const left = (stock[victim.id] ?? 1) - 1;
+        if (left > 0) stock[victim.id] = left;
+        else delete stock[victim.id];
       }
       stock[dearest.id] = (stock[dearest.id] ?? 0) + 1;
       nextShops[shop.id] = { ...shop, stock };
     } else {
-      nextShops[shop.id] = { ...shop, stock: { [dearest.id]: maxCap } };
+      // Preserve any higher-tier stocked items remaining after chain demotion instead of downgrading them.
+      const nextStock: Record<string, number> = {};
+      let kept = 0;
+      for (const item of [...allByCost].reverse()) {
+        if (item.wholesaleCost < dearest.wholesaleCost) break;
+        const qty = Math.min(maxCap - kept, Math.max(0, shop.stock[item.id] ?? 0));
+        if (qty > 0) {
+          nextStock[item.id] = qty;
+          kept += qty;
+        }
+        if (kept >= maxCap) break;
+      }
+      if (kept < maxCap) {
+        nextStock[dearest.id] = (nextStock[dearest.id] ?? 0) + (maxCap - kept);
+      }
+      nextShops[shop.id] = { ...shop, stock: nextStock };
     }
   }
   return nextShops;

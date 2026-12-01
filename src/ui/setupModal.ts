@@ -13,6 +13,7 @@ import {
 import type { MatchSetupData, SavedMatchEnvelope } from './persistence';
 import { getGuestPeerForSeat, renderSetupPlayersList } from './setupPlayersView';
 import type { SetupOnlineContext } from './setupPlayersView';
+import { isEditingFormControl } from './playerProfile';
 import type { UserProfile } from './playerProfile';
 
 export type { SetupOnlineContext };
@@ -131,6 +132,8 @@ const MODAL_TEMPLATE = `
 export function createSetupModal(options: SetupModalOptions): SetupModalController {
   let draft: MatchSetupData = sanitizeMatchSetup(options.initialSetup) ?? createDefaultMatchSetup();
   let visible = false;
+  let lastOnlineFingerprint: string | null = null;
+  let pendingRefresh = false;
 
   const backdrop = Object.assign(document.createElement('div'), { className: 'setup-backdrop', hidden: true });
   const modal = Object.assign(document.createElement('div'), { className: 'setup-modal', innerHTML: MODAL_TEMPLATE });
@@ -264,8 +267,22 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     extendedNote.hidden = false;
   }
 
+  function getOnlineFingerprint(online?: SetupOnlineContext): string {
+    return JSON.stringify({
+      role: online?.role ?? 'offline',
+      roomCode: online?.roster?.roomCode ?? null,
+      seatOwners: online?.roster?.seatOwners ?? [],
+      peers: online?.roster?.peers ?? [],
+      avatarKeys: Object.entries(online?.customAvatars ?? {})
+        .map(([k, v]) => [k, v.length])
+        .sort(),
+    });
+  }
+
   function syncForm(): void {
     const online = options.getOnlineContext?.();
+    lastOnlineFingerprint = getOnlineFingerprint(online);
+    pendingRefresh = false;
     const isHostOnline = online?.role === 'host' && Boolean(online.roster);
     onlineBanner.hidden = !isHostOnline;
     if (isHostOnline && online?.roster) {
@@ -300,12 +317,14 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
 
   const open = (nextSetup?: MatchSetupData): void => {
     if (nextSetup) draft = sanitizeMatchSetup(nextSetup) ?? createDefaultMatchSetup();
+    pendingRefresh = false;
     setStatus('');
     syncForm();
     visible = true;
     backdrop.hidden = false;
   };
   const close = (): void => {
+    pendingRefresh = false;
     visible = false;
     backdrop.hidden = true;
   };
@@ -384,6 +403,16 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     close();
   });
 
+  modal.addEventListener('focusout', () => {
+    if (!visible || !pendingRefresh) return;
+    window.setTimeout(() => {
+      if (visible && pendingRefresh && !isEditingFormControl(modal)) {
+        captureFormInputs();
+        syncForm();
+      }
+    }, 0);
+  });
+
   syncForm();
   return {
     el: backdrop,
@@ -391,7 +420,14 @@ export function createSetupModal(options: SetupModalOptions): SetupModalControll
     close,
     isOpen: () => visible,
     refresh: () => {
-      if (visible) syncForm();
+      if (!visible) return;
+      if (getOnlineFingerprint(options.getOnlineContext?.()) === lastOnlineFingerprint) return;
+      if (isEditingFormControl(modal)) {
+        pendingRefresh = true;
+        return;
+      }
+      captureFormInputs();
+      syncForm();
     },
     refreshSaveStatus,
   };

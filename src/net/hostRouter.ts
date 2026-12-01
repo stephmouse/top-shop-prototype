@@ -45,7 +45,7 @@ export interface HostRouter {
   getRemotePencilStopFace: () => PencilFace | null;
   handleClientMessage: (raw: unknown, sender: HostPeerSender) => void;
   handlePeerDisconnect: (publicId: string) => void;
-  syncHostState: (nextState: GameState) => void;
+  syncHostState: (nextState: GameState, preservePencilSpin?: boolean) => void;
   notifyPencilSpin: (spinning: boolean, stopFace?: PencilFace) => void;
   sendHostTurnPing: () => { ok: boolean; waitSec?: number };
   assignSeat: (seatIndex: number, ownerId: string) => void;
@@ -114,10 +114,11 @@ export function createHostRouter(
     return true;
   }
 
-  function sendTargetSync(sender: HostPeerSender, curState = callbacks.getState()): void {
+  function sendTargetSync(sender: HostPeerSender, curState = callbacks.getState(), ackReqId?: number): void {
     sender.send({
       type: 'STATE_SYNC',
       seq,
+      ...(ackReqId !== undefined ? { ackReqId } : {}),
       roster,
       state: packWireGameState(curState),
       pencilSpinning: remotePencilSpinning,
@@ -172,18 +173,20 @@ export function createHostRouter(
     return { state: baseState, changed: false };
   }
 
-  function syncHostState(nextState: GameState): void {
+  function syncHostState(nextState: GameState, preservePencilSpin = false): void {
     roster = resizeRosterSeats(roster, nextState.players.length);
     const { state: synced } = syncSeatProfiles(nextState);
     seq++;
-    remotePencilSpinning = false;
-    remotePencilStopFace = null;
+    if (!preservePencilSpin) {
+      remotePencilSpinning = false;
+      remotePencilStopFace = null;
+    }
     callbacks.broadcast({
       type: 'STATE_SYNC',
       seq,
       roster,
       state: packWireGameState(synced),
-      pencilSpinning: false,
+      pencilSpinning: preservePencilSpin ? remotePencilSpinning : false,
     });
     syncAvatars();
     syncSignatures();
@@ -326,7 +329,7 @@ export function createHostRouter(
       const curState = callbacks.getState();
       if (roster.seatOwners[curState.activePlayerIndex] !== publicId) {
         sender.send({ type: 'ERROR', message: 'Not your turn.' });
-        if (raw.type === 'ACTION_REQUEST') sendTargetSync(sender, curState);
+        if (raw.type === 'ACTION_REQUEST') sendTargetSync(sender, curState, raw.reqId);
         return;
       }
 
@@ -334,12 +337,12 @@ export function createHostRouter(
         const inEscalator = curState.phase === 'ESCALATOR_RIDE' || curState.phase === 'ESCALATOR_UNDO';
         if (inEscalator && raw.action.type !== 'ADVANCE_STEP') return;
         if (raw.seq !== seq) {
-          sendTargetSync(sender, curState);
+          sendTargetSync(sender, curState, raw.reqId);
           return;
         }
         const nextState = callbacks.onApplyHostAction(raw.action);
         if (nextState !== curState) syncHostState(nextState);
-        else sendTargetSync(sender, curState);
+        else sendTargetSync(sender, curState, raw.reqId);
         return;
       }
 

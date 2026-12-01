@@ -5,6 +5,7 @@ import { redactStateForClient } from '../src/engine/actions';
 import { drawThreeEventIds, getEventRubberBandColumn } from '../src/engine/eventDraw';
 import { computePaydayAmount, formatShopRef, formatTileCoord, getEffectiveItemRetailPrice } from '../src/engine/helpers';
 import { applyAction, createInitialGameState } from '../src/engine/state';
+import { getShopTotalStock } from '../src/engine/shops';
 import { formatTimedWindowEndpoint, getTimedWindowRoundsLeft, getTurnClock } from '../src/engine/timedEffects';
 import type { GameState } from '../src/engine/types';
 
@@ -523,5 +524,56 @@ describe('bank rewards, paydays, events, rubber-banding, and calendar', () => {
     });
     expect(swappedViaBank.players[0]!.equippedWalkSounds).toEqual(['chirp']);
     expect(swappedViaBank.phase).toBe('STEPPING');
+  });
+
+  it('never overflows or downgrades demoted stores when redeeming expensive Bank auto-stock rewards (Bug 1.1)', () => {
+    const base = createInitialGameState(PLAYERS, { startingCash: 3000, startingPlayer: 0 }, 88, 'stage_0');
+    const items = STORE_TYPES.bakery!.items;
+    const t1Cheapest = items[0]!; // Tier 1
+    const t1Dearest = items[2]!;  // Tier 1 dearest (for L1 store)
+    const t2Item = items[3]!;     // Tier 2 (retained after demotion)
+
+    const makeBankDemotedState = (stock: Record<string, number>): GameState => ({
+      ...base,
+      phase: 'BANK_MENU' as const,
+      players: base.players.map((p, i) => (i === 0 ? { ...p, points: 99 } : p)),
+      shops: {
+        ...base.shops,
+        shop_1_1: {
+          ...base.shops.shop_1_1!,
+          ownerId: 'p_1',
+          storeTypeId: 'bakery',
+          level: 1,
+          stock,
+        },
+      },
+    });
+
+    // 1. Demoted L1 store already full with 3x Tier 2 items -> Bank #37 & #46 must keep 3/3 Tier 2 items unchanged.
+    const fullT2 = makeBankDemotedState({ [t2Item.id]: 3 });
+    const afterCostlyOne = applyAction(fullT2, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_37_deliver_expensive_1' });
+    expect(getShopTotalStock(afterCostlyOne.shops.shop_1_1!)).toBe(3);
+    expect(afterCostlyOne.shops.shop_1_1!.stock).toEqual({ [t2Item.id]: 3 });
+
+    const afterCostlyFill = applyAction(fullT2, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_49_deliver_costly_all' });
+    expect(getShopTotalStock(afterCostlyFill.shops.shop_1_1!)).toBe(3);
+    expect(afterCostlyFill.shops.shop_1_1!.stock).toEqual({ [t2Item.id]: 3 });
+
+    // 2. Demoted L1 store full with 2x Tier 2 + 1x Tier 1 -> Bank #37 swaps only the Tier 1 item for L1 dearest (3/3);
+    // Bank #49 keeps 2x Tier 2 + fills remaining slot with L1 dearest (3/3).
+    const mixedFull = makeBankDemotedState({ [t2Item.id]: 2, [t1Cheapest.id]: 1 });
+    const mixedOne = applyAction(mixedFull, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_37_deliver_expensive_1' });
+    expect(getShopTotalStock(mixedOne.shops.shop_1_1!)).toBe(3);
+    expect(mixedOne.shops.shop_1_1!.stock).toEqual({ [t2Item.id]: 2, [t1Dearest.id]: 1 });
+
+    const mixedFill = applyAction(mixedFull, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_49_deliver_costly_all' });
+    expect(getShopTotalStock(mixedFill.shops.shop_1_1!)).toBe(3);
+    expect(mixedFill.shops.shop_1_1!.stock).toEqual({ [t2Item.id]: 2, [t1Dearest.id]: 1 });
+
+    // 3. Demoted L1 store with 2x Tier 2 and 1 open slot -> Bank #37 adds 1x L1 dearest (3/3).
+    const roomLeft = makeBankDemotedState({ [t2Item.id]: 2 });
+    const roomAfter = applyAction(roomLeft, { type: 'REDEEM_BANK_REWARD', rewardId: 'bank_37_deliver_expensive_1' });
+    expect(getShopTotalStock(roomAfter.shops.shop_1_1!)).toBe(3);
+    expect(roomAfter.shops.shop_1_1!.stock).toEqual({ [t2Item.id]: 2, [t1Dearest.id]: 1 });
   });
 });

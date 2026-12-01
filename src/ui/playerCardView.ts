@@ -11,6 +11,7 @@ import type { RollingStatHandle } from './cashCounter';
 import { resolvePlayerAvatar } from './hudView';
 import type { HudNetInfo } from './hudView';
 import { collectStatusChips, makeMetaChip, resolveNetBadge } from './playerCardMeta';
+import { getTriggeredCashbackReceipt } from './stateDiff';
 import { getDisplayPlayerColor, getReadablePlayerTextColor } from './themeConfig';
 
 export const CASHBACK_BEAT2_MS = 820;
@@ -78,11 +79,9 @@ export function stageCashbackHud(
   if (!cache) return;
   clearStagedOverride(cache);
 
-  const receipt = next.lastPurchaseReceipt;
+  const receipt = getTriggeredCashbackReceipt(prev, next);
   if (
-    prev.phase !== 'SHOP_BUY_RIVAL' ||
     !receipt ||
-    receipt.cashbackCount <= 0 ||
     typeof window === 'undefined' ||
     typeof requestAnimationFrame !== 'function'
   ) {

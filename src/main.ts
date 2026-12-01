@@ -2,7 +2,7 @@ import type { GameAction } from './engine/actions';
 import { applyAction, createInitialGameState } from './engine/state';
 import type { GameState } from './engine/types';
 import { HOST_TOKEN } from './net/protocol';
-import { createMultiplayerSession } from './net/session';
+import { classifyRemoteStateTransition, createMultiplayerSession } from './net/session';
 import { createAppModals } from './ui/appModals';
 import type { AppModals } from './ui/appModals';
 import { isDebugUnlocked } from './ui/debugDrawer';
@@ -60,10 +60,10 @@ function applyHostAction(action: GameAction): GameState {
   return state;
 }
 
-function broadcastSuppressed(nextState: GameState): void {
+function broadcastSuppressed(nextState: GameState, preservePencilSpin = false): void {
   suppressSyncRender = true;
   try {
-    netSession.broadcastHostState(nextState);
+    netSession.broadcastHostState(nextState, preservePencilSpin);
   } finally {
     suppressSyncRender = false;
   }
@@ -72,9 +72,19 @@ function broadcastSuppressed(nextState: GameState): void {
 const netSession = createMultiplayerSession({
   getState: () => state,
   onApplyHostAction: applyHostAction,
-  onReceiveRemoteState: (remoteState) => {
+  onReceiveRemoteState: (remoteState, _seq, meta) => {
     const prev = state;
-    moveDriver.onRemoteStateAccepted(prev, remoteState);
+    const transition = classifyRemoteStateTransition(prev, remoteState, meta);
+    if (transition.closeVictoryModal) {
+      modals.victoryModal.close();
+    }
+    if (transition.resetVisuals) {
+      moveDriver.cancel();
+      moveDriver.clearAwaitingAck();
+      renderer.resetVisualState();
+    } else {
+      moveDriver.onRemoteStateAccepted(prev, remoteState);
+    }
     state = remoteState;
     modals.lobbyModal.refresh();
     renderer.render();
@@ -148,7 +158,7 @@ function applyUnifiedProfile(next: UserProfile): void {
   currentSetup = res.nextSetup;
   if (res.stateChanged) {
     state = res.nextState;
-    if (netSession.getRole() === 'host') broadcastSuppressed(state);
+    if (netSession.getRole() === 'host') broadcastSuppressed(state, true);
     renderer.render();
   }
 }
@@ -159,7 +169,7 @@ function updateHostSeat(seatIdx: number, next: UserProfile): void {
   const res = applyHostSeatEdit(state, currentSetup, seatIdx, next);
   state = res.nextState;
   currentSetup = res.nextSetup;
-  broadcastSuppressed(state);
+  broadcastSuppressed(state, true);
   renderer.render();
   modals.lobbyModal.refresh();
 }
@@ -209,7 +219,6 @@ renderer = createGameRenderer({
   onInspectShop: (shopId) => modals.storeInspectorModal.open(shopId),
   syncTopbar: () => modals.syncTopbar(),
   onRefreshModals: () => modals.refreshAll(),
-  onRefreshSetupModal: () => modals.setupModal.refresh(),
   initialShowRoutes: INITIAL_SHOW_ROUTES,
 });
 

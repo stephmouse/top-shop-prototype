@@ -9,7 +9,7 @@ import { createAvatarElement } from './avatarSvg';
 import { setLabelWithKbd } from './choiceUi';
 import { createColorPickerButton, PLAYER_COLOR_SWATCHES } from './colorPickerButton';
 import { resolvePlayerAvatar } from './hudView';
-import { createProfileEditorRow } from './playerProfile';
+import { createProfileEditorRow, isMatchInProgress } from './playerProfile';
 import type { UserProfile } from './playerProfile';
 
 export interface ActiveRoomViewContext {
@@ -99,7 +99,7 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
   const myPeerId = netSession.getMyPeerId();
   const onlineCount = roster.peers.filter((p) => p.connected).length;
   const waitingPeers = roster.peers.filter((p) => p.connected && !roster.seatOwners.includes(p.id));
-  const isInProgress = state.turnNumber > 1 || state.phase !== 'ROLL_PENCIL';
+  const isInProgress = isMatchInProgress(state);
 
   const infoSec = addLobbySection();
   const topRow = mk('div', 'setup-row-between');
@@ -147,6 +147,18 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
   }
   infoSec.append(topRow, shareRow);
   container.appendChild(infoSec);
+
+  if (state.phase === 'GAME_OVER') {
+    container.appendChild(
+      mk(
+        'div',
+        'setup-status',
+        role === 'guest'
+          ? 'Previous match has ended — waiting for the host to start a new match. Feel free to customize your standee or load a profile below.'
+          : 'Previous match has ended — click Match Setup & Rules above to start a new match with connected guests.'
+      )
+    );
+  }
 
   if (role === 'guest' && ctx.guestProfile && ctx.onSaveGuestProfile) {
     const profSec = addLobbySection('Your Standee & Profile');

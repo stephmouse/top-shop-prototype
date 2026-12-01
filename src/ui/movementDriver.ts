@@ -4,6 +4,8 @@ import type { GameState } from '../engine/types';
 import type { MultiplayerSession } from '../net/session';
 import { ESCALATOR_DWELL_MS, getMoveDurationMs } from './stateDiff';
 
+export const GUEST_ESCALATOR_FALLBACK_OFFSET_MS = 650;
+
 export interface MovementDriverOptions {
   netSession: MultiplayerSession;
   getState: () => GameState;
@@ -114,8 +116,10 @@ export function createMovementDriver(opts: MovementDriverOptions): MovementDrive
     if (!isMovingPhase(state.phase)) { guidedWalkActive = false; pendingGuidedShift = false; guidedChoices = []; return; }
     const isEsc = state.phase === 'ESCALATOR_RIDE' || state.phase === 'ESCALATOR_UNDO';
     if (isEsc) {
-      if (opts.netSession.shouldTickEscalator() || (opts.netSession.isLocalTurn(state) && !awaitingRemoteStepAck)) {
+      if (opts.netSession.shouldTickEscalator()) {
         stepTimer = setTimeout(stepGuidedOrAuto, ESCALATOR_DWELL_MS);
+      } else if (opts.netSession.isLocalTurn(state) && !awaitingRemoteStepAck) {
+        stepTimer = setTimeout(stepGuidedOrAuto, ESCALATOR_DWELL_MS + GUEST_ESCALATOR_FALLBACK_OFFSET_MS);
       }
       return;
     }

@@ -1,6 +1,6 @@
 import { getPlayerWalkSounds } from '../config/walkSounds';
 import type { WalkSoundStyle } from '../config/walkSounds';
-import type { GameState, Shop } from '../engine/types';
+import type { GameState, PurchaseReceipt, Shop } from '../engine/types';
 
 export const STEP_DURATION_MS = 200;
 export const ESCALATOR_DWELL_MS = 260;
@@ -56,11 +56,151 @@ function sumStock(shop: Shop): number {
   return total;
 }
 
+function jsonEq(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+function stockEqual(a: Record<string, number>, b: Record<string, number>): boolean {
+  if (a === b) return true;
+  const aKeys = Object.keys(a);
+  if (aKeys.length !== Object.keys(b).length) return false;
+  for (const k of aKeys) {
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
+
+/** Returns true when `next` differs from `prev` only in cosmetic player profile metadata (`name`, `color`, `avatar`, `signatureStore`). */
+export function isCosmeticProfileOnlyChange(prev: GameState | null, next: GameState): boolean {
+  if (!prev) return false;
+  if (prev === next) return true;
+  if (
+    prev.mapId !== next.mapId ||
+    prev.turnNumber !== next.turnNumber ||
+    prev.month !== next.month ||
+    prev.year !== next.year ||
+    prev.totalMonths !== next.totalMonths ||
+    prev.roundStartPlayerIndex !== next.roundStartPlayerIndex ||
+    prev.activePlayerIndex !== next.activePlayerIndex ||
+    prev.phase !== next.phase ||
+    prev.lastRoll !== next.lastRoll ||
+    prev.remainingSteps !== next.remainingSteps ||
+    prev.hadBranchChoiceThisTurn !== next.hadBranchChoiceThisTurn ||
+    prev.pendingPostBankPhase !== next.pendingPostBankPhase ||
+    prev.pendingBankRefundPts !== next.pendingBankRefundPts ||
+    prev.deliverMode !== next.deliverMode ||
+    prev.deliverTargetPlayerId !== next.deliverTargetPlayerId ||
+    prev.deliverPreferredShopId !== next.deliverPreferredShopId ||
+    prev.rivalItemsBoughtThisTurn !== next.rivalItemsBoughtThisTurn ||
+    prev.revealedEventSlot !== next.revealedEventSlot ||
+    prev.debugGuaranteedCashback !== next.debugGuaranteedCashback ||
+    prev.winnerId !== next.winnerId ||
+    prev.winReason !== next.winReason ||
+    prev.moveHistory.length !== next.moveHistory.length ||
+    prev.deliveredShopIdsThisTurn.length !== next.deliveredShopIdsThisTurn.length ||
+    prev.eventChoices.length !== next.eventChoices.length ||
+    prev.log.length !== next.log.length
+  ) {
+    return false;
+  }
+
+  if (
+    !jsonEq(prev.moveHistory, next.moveHistory) ||
+    !jsonEq(prev.pendingUndoSnapshot, next.pendingUndoSnapshot) ||
+    !jsonEq(prev.eventChoices, next.eventChoices) ||
+    !jsonEq(prev.deliveredShopIdsThisTurn, next.deliveredShopIdsThisTurn) ||
+    !jsonEq(prev.eventStorePrompt, next.eventStorePrompt) ||
+    !jsonEq(prev.globalSale, next.globalSale) ||
+    !jsonEq(prev.elevatorLock, next.elevatorLock) ||
+    !jsonEq(prev.lastPurchaseReceipt, next.lastPurchaseReceipt) ||
+    !jsonEq(prev.winnerIds, next.winnerIds) ||
+    !jsonEq(prev.config, next.config)
+  ) {
+    return false;
+  }
+
+  if (prev.shops !== next.shops) {
+    const prevShopKeys = Object.keys(prev.shops);
+    if (prevShopKeys.length !== Object.keys(next.shops).length) return false;
+    for (const shopId of prevShopKeys) {
+      const ps = prev.shops[shopId];
+      const ns = next.shops[shopId];
+      if (!ps || !ns) return false;
+      if (ps === ns) continue;
+      if (
+        ps.ownerId !== ns.ownerId ||
+        ps.storeTypeId !== ns.storeTypeId ||
+        ps.signatureOwnerId !== ns.signatureOwnerId ||
+        ps.level !== ns.level ||
+        !jsonEq(ps.closedWindow, ns.closedWindow) ||
+        !stockEqual(ps.stock, ns.stock)
+      ) {
+        return false;
+      }
+    }
+  }
+
+  if (prev.players.length !== next.players.length) return false;
+  for (let i = 0; i < prev.players.length; i++) {
+    const pp = prev.players[i];
+    const np = next.players[i];
+    if (!pp || !np) return false;
+    if (pp === np) continue;
+    if (
+      pp.id !== np.id ||
+      pp.cash !== np.cash ||
+      pp.points !== np.points ||
+      pp.tileId !== np.tileId ||
+      pp.horizontalDir !== np.horizontalDir ||
+      pp.verticalDir !== np.verticalDir ||
+      pp.stepsSincePayday !== np.stepsSincePayday ||
+      pp.bankVisits !== np.bankVisits ||
+      !jsonEq(pp.blockDeliveryWindow, np.blockDeliveryWindow) ||
+      !jsonEq(pp.blockNewStoreWindow, np.blockNewStoreWindow) ||
+      pp.pencilMode !== np.pencilMode ||
+      !jsonEq(pp.pencilWindow, np.pencilWindow) ||
+      pp.doubleNextPayday !== np.doubleNextPayday ||
+      pp.skipNextPayday !== np.skipNextPayday ||
+      !jsonEq(pp.doublePriceWindow, np.doublePriceWindow) ||
+      pp.unlockDirNextTurn !== np.unlockDirNextTurn ||
+      pp.reverseDirNextTurn !== np.reverseDirNextTurn ||
+      pp.chirpSandals !== np.chirpSandals ||
+      pp.equippedWalkSound !== np.equippedWalkSound ||
+      !jsonEq(pp.equippedWalkSounds, np.equippedWalkSounds) ||
+      pp.isBankrupt !== np.isBankrupt ||
+      pp.bankruptTurn !== np.bankruptTurn ||
+      pp.isBot !== np.isBot
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 function classifyMoveKind(prev: GameState, fromTileId: string): 'step' | 'escalator' | 'elevator' {
   if (prev.phase === 'ESCALATOR_RIDE' || prev.phase === 'ESCALATOR_UNDO') return 'escalator';
   if (prev.phase === 'CHOOSE_DIRECTION' && prev.tiles[fromTileId]?.type === 'escalator') return 'escalator';
   if (prev.phase === 'ELEVATOR_PROMPT' || prev.phase === 'BANK_MENU') return 'elevator';
   return 'step';
+}
+
+/** Returns the purchase receipt only on the transition where a new Cash Back proc actually occurred. */
+export function getTriggeredCashbackReceipt(
+  prev: GameState | null,
+  next: GameState
+): PurchaseReceipt | null {
+  if (!prev || prev.phase !== 'SHOP_BUY_RIVAL') return null;
+  const receipt = next.lastPurchaseReceipt;
+  if (!receipt || receipt.cashbackCount <= 0) return null;
+  const prevReceipt = prev.lastPurchaseReceipt;
+  if (receipt.receiptId !== undefined) {
+    return receipt.receiptId !== prevReceipt?.receiptId ? receipt : null;
+  }
+  const buyerDelta =
+    (next.matchStats?.[receipt.buyerId]?.itemsBought ?? 0) -
+    (prev.matchStats?.[receipt.buyerId]?.itemsBought ?? 0);
+  return buyerDelta > 0 ? receipt : null;
 }
 
 export function diffGameStates(prev: GameState | null, next: GameState): VisualEvent[] {
@@ -70,12 +210,7 @@ export function diffGameStates(prev: GameState | null, next: GameState): VisualE
 
   const events: VisualEvent[] = [];
   const canHurt = prev.phase === 'SHOP_BUY_RIVAL' || prev.phase === 'EVENT_PICK' || prev.phase === 'BANK_MENU';
-  const cashbackReceipt =
-    prev.phase === 'SHOP_BUY_RIVAL' &&
-    next.lastPurchaseReceipt &&
-    next.lastPurchaseReceipt.cashbackCount > 0
-      ? next.lastPurchaseReceipt
-      : null;
+  const cashbackReceipt = getTriggeredCashbackReceipt(prev, next);
 
   for (let i = 0; i < next.players.length; i++) {
     const pp = prev.players[i];

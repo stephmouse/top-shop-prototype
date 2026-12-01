@@ -210,6 +210,10 @@ export function createAppModals(options: AppModalsOptions): AppModals {
       options.onUpdateProfile(prof);
       await netSession.joinRoom(roomCode, prof);
       syncTopbar();
+      if (options.getState().phase === 'GAME_OVER') {
+        lobbyModal.open();
+        lobbyModal.showStatus('Connected! Previous match finished — waiting for host to start a new match.');
+      }
     },
     onDiscardResume: options.onDiscardResume,
   });
@@ -292,7 +296,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
               ? e.target.parentElement
               : null;
         if (!target) return;
-        if (target.closest('input, textarea, select, .cropper-viewport, .color-picker-sv, .color-picker-hue')) {
+        if (target.closest('input, textarea, select, .cropper-canvas, .color-picker-sv, .color-picker-hue, .victory-chart-svg')) {
           return;
         }
         let cur: Element | null = target;

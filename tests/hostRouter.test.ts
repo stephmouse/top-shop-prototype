@@ -252,18 +252,20 @@ describe('hostRouter security and session flows', () => {
     const curSeq = h.router.getSeq();
     connA.sent.length = 0;
 
-    // Stale seq triggers STATE_SYNC without applying action
+    // Stale seq triggers STATE_SYNC without applying action (echoing ackReqId)
     h.router.handleClientMessage(
       {
         type: 'ACTION_REQUEST',
         clientToken: tokenA,
         seq: curSeq - 1,
+        reqId: 42,
         action: { type: 'ROLL_PENCIL', chosenFace: 3 },
       },
       connA.sender
     );
     expect(connA.sent).toHaveLength(1);
     expect(connA.sent[0]?.type).toBe('STATE_SYNC');
+    expect(connA.sent[0]?.type === 'STATE_SYNC' ? connA.sent[0].ackReqId : undefined).toBe(42);
     expect(h.getState().phase).toBe('ROLL_PENCIL');
 
     // Matching seq applies action and increments seq
@@ -487,5 +489,66 @@ describe('hostRouter security and session flows', () => {
     router.handleClientMessage({ type: 'UI_TURN_PING', clientToken: 'guest_ping_tok_1' }, guestConn.sender);
     expect(hostPings).toHaveLength(4);
     expect(broadcasts.filter((m) => m.type === 'UI_TURN_PING')).toHaveLength(4);
+  });
+
+  it('echoes ackReqId on no-op/wrong-turn resyncs and preserves pencil spin when preservePencilSpin is true', () => {
+    const h = createHarness();
+    const tokenA = 'secret_token_alpha_001';
+    const connA = h.openMockConn();
+
+    h.router.handleClientMessage(
+      { type: 'HELLO', clientToken: tokenA, name: 'Alice', color: '#3498db' },
+      connA.sender
+    );
+
+    // Wrong turn resync echoes ackReqId
+    connA.sent.length = 0;
+    h.router.handleClientMessage(
+      {
+        type: 'ACTION_REQUEST',
+        clientToken: tokenA,
+        seq: h.router.getSeq(),
+        reqId: 11,
+        action: { type: 'ADVANCE_STEP' },
+      },
+      connA.sender
+    );
+    const wrongTurnSync = connA.sent.find((m) => m.type === 'STATE_SYNC');
+    expect(wrongTurnSync?.type === 'STATE_SYNC' ? wrongTurnSync.ackReqId : undefined).toBe(11);
+
+    // Assign seat 0 to guest_1; no-op action (ADVANCE_STEP during ROLL_PENCIL) echoes ackReqId
+    h.router.assignSeat(0, 'guest_1');
+    connA.sent.length = 0;
+    h.router.handleClientMessage(
+      {
+        type: 'ACTION_REQUEST',
+        clientToken: tokenA,
+        seq: h.router.getSeq(),
+        reqId: 12,
+        action: { type: 'ADVANCE_STEP' },
+      },
+      connA.sender
+    );
+    const noopSync = connA.sent.find((m) => m.type === 'STATE_SYNC');
+    expect(noopSync?.type === 'STATE_SYNC' ? noopSync.ackReqId : undefined).toBe(12);
+
+    // Preserve active guest pencil spin during cosmetic host profile sync
+    h.router.handleClientMessage(
+      { type: 'UI_PENCIL_SPIN', clientToken: tokenA, spinning: true },
+      connA.sender
+    );
+    expect(h.router.isRemotePencilSpinning()).toBe(true);
+
+    const renamed = {
+      ...h.getState(),
+      players: h.getState().players.map((p, i) => (i === 1 ? { ...p, name: 'Host Renamed' } : p)),
+    };
+    h.router.syncHostState(renamed, true);
+    expect(h.router.isRemotePencilSpinning()).toBe(true);
+    const preservedBroadcast = h.broadcasts.at(-1)?.msg;
+    expect(preservedBroadcast?.type === 'STATE_SYNC' ? preservedBroadcast.pencilSpinning : false).toBe(true);
+
+    h.router.syncHostState(renamed);
+    expect(h.router.isRemotePencilSpinning()).toBe(false);
   });
 });

@@ -5,9 +5,10 @@ import { createInitialGameState } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { createHeartbeatMonitor, PONG_TIMEOUT_MS } from '../src/net/avatarSync';
 import { createDefaultRoster, isValidClientMessage, isValidHostMessage } from '../src/net/protocol';
+import { classifyRemoteStateTransition, shouldAcceptActionAck } from '../src/net/session';
 import type { MultiplayerSession } from '../src/net/session';
 import { hydrateWireGameState, isValidWireGameState, packWireGameState } from '../src/net/wireState';
-import { createMovementDriver } from '../src/ui/movementDriver';
+import { createMovementDriver, GUEST_ESCALATOR_FALLBACK_OFFSET_MS } from '../src/ui/movementDriver';
 import { ESCALATOR_DWELL_MS } from '../src/ui/stateDiff';
 
 describe('wire state compaction, heartbeat, and guided-walk ack resilience', () => {
@@ -181,11 +182,78 @@ describe('wire state compaction, heartbeat, and guided-walk ack resilience', () 
 
     activeGuest.scheduleTick();
     spectatorGuest.scheduleTick();
+    // Guest defers past ESCALATOR_DWELL_MS so Host drives first without racing.
     vi.advanceTimersByTime(ESCALATOR_DWELL_MS);
+    expect(activeActions).toEqual([]);
 
+    vi.advanceTimersByTime(GUEST_ESCALATOR_FALLBACK_OFFSET_MS);
     expect(activeActions).toEqual([{ type: 'ADVANCE_STEP' }]);
     expect(spectatorActions).toEqual([]);
     activeGuest.cancel();
     spectatorGuest.cancel();
+  });
+
+  it('validates reqId / ackReqId correlation so stale resyncs never clear newer in-flight acks', () => {
+    expect(shouldAcceptActionAck(7, 7)).toBe(true);
+    expect(shouldAcceptActionAck(undefined, 7)).toBe(true);
+    expect(shouldAcceptActionAck(7, null)).toBe(true);
+    expect(shouldAcceptActionAck(6, 7)).toBe(false);
+
+    const base = createInitialGameState([{ name: 'Host' }, { name: 'Guest' }], {}, 11, 'stage_0');
+    const wire = packWireGameState(base);
+    const roster = createDefaultRoster('REQ123', 2);
+    expect(
+      isValidClientMessage({
+        type: 'ACTION_REQUEST',
+        clientToken: 'tok_12345',
+        seq: 1,
+        reqId: 9,
+        action: { type: 'ADVANCE_STEP' },
+      })
+    ).toBe(true);
+    expect(
+      isValidClientMessage({
+        type: 'ACTION_REQUEST',
+        clientToken: 'tok_12345',
+        seq: 1,
+        reqId: -1,
+        action: { type: 'ADVANCE_STEP' },
+      })
+    ).toBe(false);
+    expect(
+      isValidHostMessage({ type: 'STATE_SYNC', seq: 2, ackReqId: 9, roster, state: wire, pencilSpinning: false })
+    ).toBe(true);
+    expect(
+      isValidHostMessage({ type: 'STATE_SYNC', seq: 2, ackReqId: 1.5, roster, state: wire, pencilSpinning: false })
+    ).toBe(false);
+  });
+
+  it('classifies WELCOME GAME_OVER joins, live GAME_OVER finishes, and host match resets accurately', () => {
+    const base = createInitialGameState([{ name: 'Host' }, { name: 'Guest' }], {}, 99, 'stage_0');
+    const endedState: GameState = { ...base, phase: 'GAME_OVER', turnNumber: 24, winnerId: 'p_1' };
+
+    // Joining a host room whose previous match ended (WELCOME) resets visuals and closes victory modal
+    // so the renderer sees prev=null and does not fire victory fanfare or open Victory Modal.
+    expect(
+      classifyRemoteStateTransition(base, endedState, { isWelcome: true, isInitialJoin: true })
+    ).toEqual({ resetVisuals: true, closeVictoryModal: true });
+
+    // A live match ending via STATE_SYNC preserves prevRenderedState so fanfare & Victory Modal trigger.
+    const livePlaying: GameState = { ...base, phase: 'STEPPING', turnNumber: 23 };
+    expect(
+      classifyRemoteStateTransition(livePlaying, endedState, { isWelcome: false, isInitialJoin: false })
+    ).toEqual({ resetVisuals: false, closeVictoryModal: false });
+
+    // Host starting a new match after GAME_OVER resets guest visuals & auto-closes Victory Modal.
+    const freshMatch: GameState = { ...base, phase: 'ROLL_PENCIL', turnNumber: 1 };
+    expect(
+      classifyRemoteStateTransition(endedState, freshMatch, { isWelcome: false, isInitialJoin: false })
+    ).toEqual({ resetVisuals: true, closeVictoryModal: true });
+
+    // Normal mid-match turn progression via STATE_SYNC keeps visuals smooth and victory modal closed.
+    const nextStep: GameState = { ...livePlaying, turnNumber: 24 };
+    expect(
+      classifyRemoteStateTransition(livePlaying, nextStep, { isWelcome: false, isInitialJoin: false })
+    ).toEqual({ resetVisuals: false, closeVictoryModal: true });
   });
 });

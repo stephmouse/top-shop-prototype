@@ -26,9 +26,37 @@ import type { ClientToHostMessage, HostToClientMessage, RoomRoster } from './pro
 import { createSignatureSyncStore } from './signatureSync';
 import { hydrateWireGameState } from './wireState';
 
+export interface RemoteStateSyncMeta {
+  isWelcome?: boolean;
+  isInitialJoin?: boolean;
+}
+
+/** Classifies whether an incoming remote state should hard-reset visuals and dismiss an open victory modal. */
+export function classifyRemoteStateTransition(
+  prev: GameState,
+  next: GameState,
+  meta?: RemoteStateSyncMeta
+): { resetVisuals: boolean; closeVictoryModal: boolean } {
+  const isWelcome = Boolean(meta?.isWelcome);
+  const isMatchReset =
+    (prev.phase === 'GAME_OVER' && next.phase !== 'GAME_OVER') ||
+    next.turnNumber < prev.turnNumber ||
+    next.mapId !== prev.mapId;
+  return {
+    resetVisuals: isWelcome || isMatchReset,
+    closeVictoryModal: isWelcome || next.phase !== 'GAME_OVER',
+  };
+}
+
+/** Ensures stale seq resync replies from host cannot clear a newer in-flight Guest action ack. */
+export function shouldAcceptActionAck(ackReqId: number | undefined, pendingReqId: number | null): boolean {
+  if (ackReqId === undefined || pendingReqId === null) return true;
+  return ackReqId === pendingReqId;
+}
+
 export interface GuestTransportCallbacks {
   getState: () => GameState;
-  onReceiveRemoteState: (state: GameState, seq: number) => void;
+  onReceiveRemoteState: (state: GameState, seq: number, meta?: RemoteStateSyncMeta) => void;
   onActionAck?: () => void;
   onSessionChange: () => void;
   onTurnPing?: (ping: { fromName: string; targetPlayerId: string; targetPlayerName: string }) => void;
@@ -70,6 +98,8 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
   let myPeerId = '';
   let roomCode: string | null = null;
   let seq = 0;
+  let nextReqId = 0;
+  let pendingReqId: number | null = null;
   let generation = 0;
   let connAttempt = 0;
   let reconnecting = false;
@@ -125,6 +155,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
     myPeerId = '';
     roster = null;
     seq = 0;
+    pendingReqId = null;
     remoteSpinning = false;
     remoteStopFace = null;
   }
@@ -176,10 +207,15 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
         if (raw.type === 'WELCOME' || raw.type === 'STATE_SYNC') {
           const hydrated = hydrateWireGameState(raw.state);
           if (!hydrated) return;
-          if (raw.type === 'STATE_SYNC') {
+          const isWelcome = raw.type === 'WELCOME';
+          const isInitialJoin = isWelcome && !settled;
+          if (!isWelcome) {
             if (raw.seq < seq) return;
             if (raw.seq === seq) {
-              callbacks.onActionAck?.();
+              if (shouldAcceptActionAck(raw.ackReqId, pendingReqId)) {
+                pendingReqId = null;
+                callbacks.onActionAck?.();
+              }
               return;
             }
           } else {
@@ -201,11 +237,12 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
               callbacks.onSessionChange();
             }
           }
+          pendingReqId = null;
           seq = raw.seq;
           roster = raw.roster;
-          remoteSpinning = raw.type === 'STATE_SYNC' ? raw.pencilSpinning : false;
+          remoteSpinning = !isWelcome ? raw.pencilSpinning : false;
           remoteStopFace = null;
-          callbacks.onReceiveRemoteState(hydrated, raw.seq);
+          callbacks.onReceiveRemoteState(hydrated, raw.seq, { isWelcome, isInitialJoin });
           return;
         }
         if (raw.type === 'ROSTER_SYNC') {
@@ -335,7 +372,9 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
         callbacks.onError?.('Not connected to host.');
         return false;
       }
-      hostConn.send({ type: 'ACTION_REQUEST', clientToken, seq, action } satisfies ClientToHostMessage);
+      const reqId = ++nextReqId;
+      pendingReqId = reqId;
+      hostConn.send({ type: 'ACTION_REQUEST', clientToken, seq, reqId, action } satisfies ClientToHostMessage);
       return true;
     },
     notifyPencilSpin: (spinning, stopFace) => {

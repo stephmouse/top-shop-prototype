@@ -234,7 +234,7 @@ button.primary[data-choice-nav='true'].is-kbd-active {
   background: var(--primary-bg);
   color: var(--primary-ink);
   border-color: var(--primary-border);
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
 }
 
 .action-stack:has(button[data-choice-nav='true'].is-kbd-active) button.primary:not(.is-kbd-active) {

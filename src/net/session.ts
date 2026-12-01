@@ -7,7 +7,8 @@ import type { GameAction } from '../engine/actions';
 import type { GameState, PencilFace } from '../engine/types';
 import { createReconnectBackoff, isTransientSignalingError, PEER_ICE_CONFIG } from './avatarSync';
 import type { ReconnectBackoff } from './avatarSync';
-import { createGuestTransport } from './guestTransport';
+import { classifyRemoteStateTransition, createGuestTransport, shouldAcceptActionAck } from './guestTransport';
+import type { RemoteStateSyncMeta } from './guestTransport';
 import { createHostRouter } from './hostRouter';
 import type { HostRouter } from './hostRouter';
 import {
@@ -19,10 +20,13 @@ import {
 } from './protocol';
 import type { HostToClientMessage, NetRole, RoomRoster } from './protocol';
 
+export { classifyRemoteStateTransition, shouldAcceptActionAck };
+export type { RemoteStateSyncMeta };
+
 export interface MultiplayerSessionCallbacks {
   getState: () => GameState;
   onApplyHostAction: (action: GameAction) => GameState;
-  onReceiveRemoteState: (state: GameState, seq: number) => void;
+  onReceiveRemoteState: (state: GameState, seq: number, meta?: RemoteStateSyncMeta) => void;
   onActionAck?: () => void;
   onSyncHostState?: (state: GameState) => void;
   onSessionChange: () => void;
@@ -49,7 +53,7 @@ export interface MultiplayerSession {
     profile: { name: string; color: string; avatar?: AvatarSpec; signatureStore?: SignatureStoreSpec }
   ) => Promise<void>;
   sendOrApplyAction: (action: GameAction) => boolean;
-  broadcastHostState: (nextState: GameState) => void;
+  broadcastHostState: (nextState: GameState, preservePencilSpin?: boolean) => void;
   notifyPencilSpin: (spinning: boolean, stopFace?: PencilFace) => void;
   sendTurnPing: () => { ok: boolean; waitSec?: number };
   assignSeat: (seatIndex: number, ownerId: string) => void;
@@ -289,8 +293,8 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
       if (role === 'host' && next !== curState) hostRouter?.syncHostState(next);
       return next !== curState;
     },
-    broadcastHostState: (nextState) => {
-      if (role === 'host') hostRouter?.syncHostState(nextState);
+    broadcastHostState: (nextState, preservePencilSpin = false) => {
+      if (role === 'host') hostRouter?.syncHostState(nextState, preservePencilSpin);
     },
     notifyPencilSpin: (spinning, stopFace) => {
       if (role === 'host') hostRouter?.notifyPencilSpin(spinning, stopFace);

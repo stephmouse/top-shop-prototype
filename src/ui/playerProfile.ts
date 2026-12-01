@@ -32,6 +32,14 @@ export interface ProfileEditorOptions {
   placeholder?: string;
 }
 
+/** Returns true while focus is inside a text/select/textarea form control within `root`. */
+export function isEditingFormControl(root: HTMLElement): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !root.contains(active)) return false;
+  return active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA';
+}
+
 function getLocalStore(): Storage | null {
   try {
     return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;

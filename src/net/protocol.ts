@@ -50,14 +50,14 @@ export type ClientToHostMessage =
       avatar?: AvatarSpec;
       signatureStore?: SignatureStoreSpec;
     }
-  | { type: 'ACTION_REQUEST'; clientToken: string; seq: number; action: GameAction }
+  | { type: 'ACTION_REQUEST'; clientToken: string; seq: number; reqId?: number; action: GameAction }
   | { type: 'UI_PENCIL_SPIN'; clientToken: string; spinning: boolean; stopFace?: PencilFace }
   | { type: 'UI_TURN_PING'; clientToken: string }
   | { type: 'PING'; clientToken: string; ts: number };
 
 export type HostToClientMessage =
   | { type: 'WELCOME'; seq: number; myPeerId: string; roster: RoomRoster; state: WireGameState }
-  | { type: 'STATE_SYNC'; seq: number; roster: RoomRoster; state: WireGameState; pencilSpinning: boolean }
+  | { type: 'STATE_SYNC'; seq: number; ackReqId?: number; roster: RoomRoster; state: WireGameState; pencilSpinning: boolean }
   | { type: 'ROSTER_SYNC'; roster: RoomRoster }
   | { type: 'AVATAR_SYNC'; avatars: Record<string, string> }
   | { type: 'AVATAR_PUT'; key: string; dataUrl: string | null }
@@ -238,6 +238,10 @@ function isOptionalPencilFace(raw: unknown): raw is PencilFace | undefined {
   return raw === undefined || PENCIL_FACES.includes(raw as PencilFace);
 }
 
+function isOptionalNonNegativeInt(raw: unknown): raw is number | undefined {
+  return raw === undefined || (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0);
+}
+
 export function isValidClientMessage(raw: unknown): raw is ClientToHostMessage {
   if (
     !isRecord(raw) ||
@@ -258,7 +262,13 @@ export function isValidClientMessage(raw: unknown): raw is ClientToHostMessage {
     );
   }
   if (raw.type === 'ACTION_REQUEST') {
-    return typeof raw.seq === 'number' && Number.isInteger(raw.seq) && raw.seq >= 0 && isValidGameAction(raw.action);
+    return (
+      typeof raw.seq === 'number' &&
+      Number.isInteger(raw.seq) &&
+      raw.seq >= 0 &&
+      isOptionalNonNegativeInt(raw.reqId) &&
+      isValidGameAction(raw.action)
+    );
   }
   if (raw.type === 'UI_PENCIL_SPIN') return typeof raw.spinning === 'boolean' && isOptionalPencilFace(raw.stopFace);
   if (raw.type === 'UI_TURN_PING') return true;
@@ -300,6 +310,7 @@ export function isValidHostMessage(raw: unknown): raw is HostToClientMessage {
     return (
       typeof raw.seq === 'number' &&
       Number.isInteger(raw.seq) &&
+      isOptionalNonNegativeInt(raw.ackReqId) &&
       isValidRoster(raw.roster) &&
       isValidWireGameState(raw.state) &&
       typeof raw.pencilSpinning === 'boolean'
