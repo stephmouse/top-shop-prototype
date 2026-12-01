@@ -48,14 +48,41 @@ let state: GameState =
   );
 
 const soundFx = createSoundFx();
+const MOVING_AUTOSAVE_DEBOUNCE_MS = 400;
+let autoSaveTimer: number | null = null;
+let pendingAutoSaveState: GameState | null = null;
 let renderer!: GameRenderer;
 let modals!: AppModals;
+
+function cancelPendingAutoSave(): void {
+  if (autoSaveTimer !== null) {
+    window.clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  pendingAutoSaveState = null;
+}
+
+function flushAutoSave(nextState?: GameState): void {
+  const target = nextState ?? pendingAutoSaveState;
+  cancelPendingAutoSave();
+  if (target) saveAutoSavedMatch(target);
+}
+
+function scheduleAutoSave(nextState: GameState): void {
+  if (moveDriver.isMovingPhase(nextState.phase)) {
+    pendingAutoSaveState = nextState;
+    if (autoSaveTimer !== null) window.clearTimeout(autoSaveTimer);
+    autoSaveTimer = window.setTimeout(() => flushAutoSave(), MOVING_AUTOSAVE_DEBOUNCE_MS);
+    return;
+  }
+  flushAutoSave(nextState);
+}
 
 function applyHostAction(action: GameAction): GameState {
   const next = applyAction(state, action);
   if (next === state) return state;
   state = next;
-  saveAutoSavedMatch(state);
+  scheduleAutoSave(state);
   renderer.render();
   return state;
 }
@@ -95,7 +122,7 @@ const netSession = createMultiplayerSession({
   },
   onSyncHostState: (synced) => {
     state = synced;
-    saveAutoSavedMatch(state);
+    scheduleAutoSave(state);
     if (!suppressSyncRender) renderer.render();
   },
   onSessionChange: () => renderer.renderSessionUi(),
@@ -131,7 +158,7 @@ function commitMatchState(nextState: GameState, nextSetup: MatchSetupData): void
   state = nextState;
   currentSetup = nextSetup;
   saveStoredSetup(nextSetup);
-  saveAutoSavedMatch(state);
+  flushAutoSave(state);
   broadcastSuppressed(state);
   renderer.render();
 }
@@ -215,7 +242,7 @@ function applyDebugState(nextState: GameState): void {
   moveDriver.clearAwaitingAck();
   renderer.clearHoverState();
   state = nextState;
-  saveAutoSavedMatch(state);
+  flushAutoSave(state);
   if (netSession.getRole() === 'host') broadcastSuppressed(state);
   renderer.render();
   modals.debugDrawer.refresh();
@@ -255,6 +282,7 @@ modals = createAppModals({
   onSaveMatch: saveCurrentMatch,
   onLoadMatch: loadSavedState,
   onDiscardResume: () => {
+    cancelPendingAutoSave();
     clearAutoSavedMatch();
     const seed = Date.now() & 0xffffff;
     commitMatchState(
@@ -314,7 +342,10 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+window.addEventListener('pagehide', () => flushAutoSave());
+
 window.addEventListener('beforeunload', (e) => {
+  flushAutoSave();
   if (shouldWarnBeforeUnload(state, netSession.getRole(), netSession.getRoster())) {
     e.preventDefault();
     e.returnValue = '';

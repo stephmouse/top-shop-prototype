@@ -277,6 +277,7 @@ describe('Signature Store Zero-Byte Wire Redaction & Out-of-Band Network Sync', 
     >;
     expect(sigSync).toBeDefined();
     expect(sigSync.signatures.p_1).toEqual(SIG_ALICE);
+    expect(sigSync.signatures.p_2).toBeUndefined();
     expect(sigSync.signatures.guest_1).toEqual(SIG_BOB);
 
     // Live UPDATE_PROFILE pushes a compact SIGNATURE_PUT diff without embedding strings in STATE_SYNC
@@ -291,10 +292,12 @@ describe('Signature Store Zero-Byte Wire Redaction & Out-of-Band Network Sync', 
       sender
     );
     expect(router.getSyncedSignatures().guest_1?.name).toBe('Arcade Ultra');
+    expect(router.getSyncedSignatures().p_2).toBeUndefined();
     expect(
       broadcasts.some(
         (m: any) => m.type === 'SIGNATURE_PUT' && m.key === 'guest_1' && m.signatureStore?.name === 'Arcade Ultra'
       )
     ).toBe(true);
+    expect(broadcasts.some((m: any) => m.type === 'SIGNATURE_PUT' && m.key === 'p_2')).toBe(false);
   });
 });

@@ -56,6 +56,15 @@ function syncSlot(state: GameState, kind: SlotKind): ContextSlot {
   return slot;
 }
 
+/** Resets all in-progress board/action selection slots when switching or restarting matches. */
+export function resetBoardPickState(): void {
+  for (const slot of Object.values(slots)) {
+    slot.key = '';
+    slot.primaryId = null;
+    slot.confirmId = null;
+  }
+}
+
 export const getBankPendingRewardId = (state: GameState): string | null => syncSlot(state, 'bank').primaryId;
 export function setBankPendingRewardId(state: GameState, id: string | null): void {
   const slot = syncSlot(state, 'bank');

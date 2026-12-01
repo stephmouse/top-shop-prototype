@@ -61,10 +61,12 @@ export function createSignatureSyncStore(): SignatureSyncStore {
     },
     refreshHostMap: (state, roster) => {
       const next: Record<string, SignatureStoreSpec> = {};
-      for (const player of state.players) {
+      state.players.forEach((player, idx) => {
+        const seatOwner = roster?.seatOwners[idx];
+        if (seatOwner && seatOwner !== HOST_TOKEN) return;
         const clean = sanitizeSignatureStore(player.signatureStore);
         if (clean) next[player.id] = clean;
-      }
+      });
       if (roster) {
         for (const peer of roster.peers) {
           const clean = peerSpecs.get(peer.id);

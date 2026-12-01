@@ -7,13 +7,14 @@ import { resolvePlayerSignatures } from '../net/signatureSync';
 import { renderActionPanel } from './actionPanel';
 import { getBoardTileElement, renderBoard, renderPlayersHud, renderTokensOverlay } from './boardView';
 import { createBoardZoomController } from './boardZoom';
-import { buildBoardShopPick } from './boardPickState';
+import { buildBoardShopPick, resetBoardPickState } from './boardPickState';
 import { syncBoardHoverHighlight } from './choiceUi';
+import { closeActiveColorPickerPopover } from './colorPickerButton';
 import { createFxOverlay } from './fxOverlay';
 import type { TokenMoveHint } from './hudView';
 import { renderMatchLog } from './matchLogView';
 import type { MovementDriver } from './movementDriver';
-import { isPencilAnimationActive, updateRemotePencil } from './pencilView';
+import { cancelPencilAnimation, isPencilAnimationActive, updateRemotePencil } from './pencilView';
 import { resetPlayersHudCache, stageCashbackHud } from './playerCardView';
 import { renderRouteOverlay } from './routeOverlay';
 import type { SoundFxController } from './soundFx';
@@ -353,6 +354,9 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     resetVisualState: () => {
       clearLandingLock();
       clearDeferredFocus();
+      cancelPencilAnimation();
+      closeActiveColorPickerPopover(true);
+      resetBoardPickState();
       hoveredEndTileId = null;
       hoveredPickShopId = null;
       syncBoardHoverHighlight(actionBox, null);
