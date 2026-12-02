@@ -5,7 +5,7 @@ import { computeShopAssetValue, getActivePlayer } from '../engine/helpers';
 import { computeOpenShopCost, getAllowedStoreTypeIds, getShopTotalStock } from '../engine/shops';
 import type { BankRewardDef, DeliverMode, GameState, Shop } from '../engine/types';
 
-type DispatchFn = (action: GameAction) => void;
+type DispatchFn = (action: GameAction) => boolean | void;
 type SlotKind = 'bank' | 'deliver' | 'event' | 'liquidate';
 
 export interface BoardShopPickSpec {
@@ -129,7 +129,7 @@ function handleTwoClickConfirm(
   shopId: string,
   field: 'primaryId' | 'confirmId',
   onUiChange: (() => void) | undefined,
-  onCommit: () => void
+  onCommit: () => boolean | void
 ): void {
   const slot = syncSlot(state, kind);
   if (slot[field] !== shopId) {
@@ -137,9 +137,10 @@ function handleTwoClickConfirm(
     onUiChange?.();
     return;
   }
-  slot.primaryId = null;
-  slot.confirmId = null;
-  onCommit();
+  if (onCommit() !== false) {
+    slot.primaryId = null;
+    slot.confirmId = null;
+  }
 }
 
 export const handleBankShopPickClick = (

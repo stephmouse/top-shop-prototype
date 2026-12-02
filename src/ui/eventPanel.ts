@@ -19,7 +19,7 @@ import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow, makeKbdH
 import { formatLotLabel, groupEmptyLotsBySection } from './lotLabels';
 import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
-type DispatchFn = (action: GameAction) => void;
+type DispatchFn = (action: GameAction) => boolean | void;
 
 function formatCardTags(def: EventCardDef, baseCash: number): { scaledTag: string; ptsTag: string } {
   const scaledTag =
@@ -152,8 +152,9 @@ export function renderEventStorePanel(
           skipLabel,
           () => {
             onHoverShop?.(null);
-            setEventSelectedShopId(state, null);
-            dispatch({ type: 'SKIP_EVENT_STORE' });
+            if (dispatch({ type: 'SKIP_EVENT_STORE' }) !== false) {
+              setEventSelectedShopId(state, null);
+            }
           },
           { skip: true }
         )
@@ -313,13 +314,13 @@ export function renderEventStorePanel(
                 return;
               }
               onHoverShop?.(null);
-              setEventSelectedShopId(state, null);
-              dispatch({
+              const ok = dispatch({
                 type: 'RESOLVE_EVENT_STORE',
                 shopId: pickedSlot.id,
                 storeTypeId,
                 ...(asSignature ? { asSignature: true } : {}),
               });
+              if (ok !== false) setEventSelectedShopId(state, null);
             },
             {
               hotkey: idx < 9 ? idx + 1 : undefined,

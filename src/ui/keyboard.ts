@@ -6,7 +6,7 @@ import { pickSpatialNavTarget, type NavDirection } from './spatialNav';
 export interface KeyboardBindOptions {
   getState: () => GameState;
   getActionBox: () => HTMLElement;
-  dispatch: (action: GameAction) => void;
+  dispatch: (action: GameAction) => boolean | void;
   isMovingPhase: (phase: GameState['phase']) => boolean;
   isModalOpen?: () => boolean;
   onCloseModal?: () => void;
@@ -109,6 +109,12 @@ export function bindKeyboardControls({
 
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+    if (isAwaitingAck?.()) {
+      if (e.key === ' ') e.preventDefault();
+      stopHold();
+      return;
+    }
 
     const state = getState();
     const actionBox = getActionBox();

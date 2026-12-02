@@ -8,6 +8,14 @@
   -webkit-user-select: none;
 }
 
+.board-stage.is-awaiting-ack .tile--next-step,
+.board-stage.is-awaiting-ack .tile--end-target,
+.board-stage.is-awaiting-ack .tile--pick-target,
+.board-stage.is-landing-guard .tile--pick-target {
+  pointer-events: none;
+  cursor: wait;
+}
+
 .topbar-zoom-group {
   display: inline-flex;
   align-items: center;

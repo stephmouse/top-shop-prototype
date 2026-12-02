@@ -576,4 +576,38 @@ describe('hostRouter security and session flows', () => {
     expect(h.getState().players[1]?.avatar?.species).toBe('robin');
     expect(h.getState().players[1]?.avatar?.walkSound).toBeUndefined();
   });
+
+  it('echoes targeted STATE_SYNC with ackReqId when guest sends non-ADVANCE_STEP action during ESCALATOR_RIDE', () => {
+    const base = createInitialGameState([{ name: 'Host' }, { name: 'Guest' }], {}, 42, 'stage_0');
+    const escState: GameState = { ...base, phase: 'ESCALATOR_RIDE', activePlayerIndex: 1 };
+    const h = createHarness(escState);
+    const token = 'secret_token_esc_001';
+    const conn = h.openMockConn();
+
+    h.router.handleClientMessage(
+      { type: 'HELLO', clientToken: token, name: 'Guest', color: '#3498db' },
+      conn.sender
+    );
+    h.router.assignSeat(1, 'guest_1');
+    conn.sent.length = 0;
+
+    h.router.handleClientMessage(
+      {
+        type: 'ACTION_REQUEST',
+        clientToken: token,
+        seq: h.router.getSeq(),
+        reqId: 99,
+        action: { type: 'CANCEL_MOVE' },
+      },
+      conn.sender
+    );
+
+    expect(conn.sent).toHaveLength(1);
+    const reply = conn.sent[0]!;
+    expect(reply.type).toBe('STATE_SYNC');
+    if (reply.type === 'STATE_SYNC') {
+      expect(reply.ackReqId).toBe(99);
+      expect(reply.seq).toBe(h.router.getSeq());
+    }
+  });
 });

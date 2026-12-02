@@ -20,7 +20,7 @@ import { createChoiceButton, makeChoiceHeaderRow } from './choiceUi';
 import { setMoneyText } from './moneyText';
 import { getDisplayPlayerColor } from './themeConfig';
 
-type DispatchFn = (action: GameAction) => void;
+type DispatchFn = (action: GameAction) => boolean | void;
 
 let filterUsableOnly = true;
 
@@ -84,8 +84,9 @@ function appendTargetStep(
       const btn = createChoiceButton(
         `${p.name} ($${p.cash} | ${p.points}p | ${pShops} stores)`,
         () => {
-          setBankPendingRewardId(state, null);
-          dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: reward.id, targetPlayerId: p.id });
+          if (dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: reward.id, targetPlayerId: p.id }) !== false) {
+            setBankPendingRewardId(state, null);
+          }
         },
         {
           hotkey: idx < 9 ? idx + 1 : undefined,
@@ -192,8 +193,9 @@ export function renderBankPanel(
       leaveLabel,
       () => {
         onHoverShop?.(null);
-        setBankPendingRewardId(state, null);
-        dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: 'bank_01_earn_1pt' });
+        if (dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: 'bank_01_earn_1pt' }) !== false) {
+          setBankPendingRewardId(state, null);
+        }
       },
       { primary: true, confirm: true, skip: true }
     );
@@ -235,8 +237,9 @@ export function renderBankPanel(
           `[${reward.pointCost} pts] ${reward.label}${noteText}${stepHint}`,
           () => {
             if (targets.kind === 'none') {
-              setBankPendingRewardId(state, null);
-              dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: reward.id });
+              if (dispatch({ type: 'REDEEM_BANK_REWARD', rewardId: reward.id }) !== false) {
+                setBankPendingRewardId(state, null);
+              }
             } else {
               setBankPendingRewardId(state, reward.id);
               notify();

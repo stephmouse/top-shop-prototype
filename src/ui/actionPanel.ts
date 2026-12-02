@@ -20,7 +20,7 @@ import {
   renderLiquidatePanel,
 } from './shopPanel';
 
-export type DispatchFn = (action: GameAction) => void;
+export type DispatchFn = (action: GameAction) => boolean | void;
 
 function makeBtn(
   label: string,

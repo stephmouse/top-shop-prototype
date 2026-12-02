@@ -148,6 +148,7 @@ const moveDriver = createMovementDriver({
   getState: () => state,
   isAutoStepEnabled: () => autoStepEnabled,
   onApplyHostAction: applyHostAction,
+  onAwaitingAckChange: (awaiting, timedOut) => renderer?.setAwaitingAck(awaiting, timedOut),
 });
 
 function commitMatchState(nextState: GameState, nextSetup: MatchSetupData): void {
@@ -216,24 +217,25 @@ function updateHostSeat(seatIdx: number, next: UserProfile): void {
   modals.lobbyModal.refresh();
 }
 
-function dispatch(action: GameAction): void {
-  if (!netSession.isLocalTurn(state) || netSession.isReconnecting()) return;
-  if (renderer.isLandingLocked() && action.type !== 'UNDO_STEP' && action.type !== 'CANCEL_MOVE') return;
+function dispatch(action: GameAction): boolean {
+  if (!netSession.isLocalTurn(state) || netSession.isReconnecting()) return false;
+  if (renderer.isLandingLocked() && action.type !== 'UNDO_STEP' && action.type !== 'CANCEL_MOVE') return false;
   if (netSession.getRole() === 'guest') {
-    if (moveDriver.isAwaitingAck()) return;
+    if (moveDriver.isAwaitingAck()) return false;
     moveDriver.cancel();
     renderer.clearHoverState();
     moveDriver.markAwaitingAck();
-    if (!netSession.sendOrApplyAction(action)) {
+    const sent = netSession.sendOrApplyAction(action);
+    if (!sent) {
       moveDriver.clearAckTimer();
       moveDriver.clearAwaitingAck();
     }
-    return;
+    return sent;
   }
   moveDriver.cancel();
   moveDriver.clearAwaitingAck();
   renderer.clearHoverState();
-  netSession.sendOrApplyAction(action);
+  return netSession.sendOrApplyAction(action);
 }
 
 function applyDebugState(nextState: GameState): void {

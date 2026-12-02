@@ -113,8 +113,7 @@ export function renderBuySlotPanel(
     const skipBtn = createChoiceButton(
       'Do Not Open / Skip',
       () => {
-        confirmKey = null;
-        dispatch({ type: 'SKIP_SHOP_SLOT' });
+        if (dispatch({ type: 'SKIP_SHOP_SLOT' }) !== false) confirmKey = null;
       },
       { primary: noStoreChoices, confirm: noStoreChoices, skip: true }
     );
@@ -142,12 +141,12 @@ export function renderBuySlotPanel(
             renderList();
             return;
           }
-          confirmKey = null;
-          dispatch({
+          const ok = dispatch({
             type: isBuyout ? 'BUYOUT_SHOP' : 'OPEN_SHOP',
             storeTypeId: entry.storeTypeId,
             ...(entry.asSignature ? { asSignature: true } : {}),
           });
+          if (ok !== false) confirmKey = null;
         },
         {
           hotkey: idx < 9 ? idx + 1 : undefined,
@@ -256,7 +255,10 @@ export function renderBuyRivalPanel(
     decorateChoiceButton(btn, { hotkey: slot.slotIdx < 9 ? slot.slotIdx + 1 : undefined, nav: true });
     btn.addEventListener('click', () => {
       if (selectedSlotIdx === slot.slotIdx) {
-        dispatch({ type: 'BUY_RIVAL_ITEMS', itemIds: [slot.item.id] });
+        if (dispatch({ type: 'BUY_RIVAL_ITEMS', itemIds: [slot.item.id] }) !== false) {
+          selectedSlotIdx = null;
+          refresh();
+        }
         return;
       }
       selectedSlotIdx = slot.slotIdx;

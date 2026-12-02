@@ -11,6 +11,7 @@ export interface MovementDriverOptions {
   getState: () => GameState;
   isAutoStepEnabled: () => boolean;
   onApplyHostAction: (action: GameAction) => GameState;
+  onAwaitingAckChange?: (awaiting: boolean, timedOut?: boolean) => void;
 }
 
 export interface MovementDriver {
@@ -41,7 +42,15 @@ export function createMovementDriver(opts: MovementDriverOptions): MovementDrive
     phase === 'STEPPING' || phase === 'ESCALATOR_RIDE' || phase === 'ESCALATOR_UNDO' || phase === 'CHOOSE_DIRECTION';
   const clearStepTimer = () => { if (stepTimer !== null) { clearTimeout(stepTimer); stepTimer = null; } };
   const clearAckTimer = () => { if (ackTimer !== null) { clearTimeout(ackTimer); ackTimer = null; } };
-  const clearAwaitingAck = () => { awaitingRemoteStepAck = false; pendingGuidedShift = false; };
+  const setAwaitingAck = (next: boolean, timedOut = false) => {
+    const changed = awaitingRemoteStepAck !== next;
+    awaitingRemoteStepAck = next;
+    if (changed || timedOut) opts.onAwaitingAckChange?.(next, timedOut);
+  };
+  const clearAwaitingAck = () => {
+    pendingGuidedShift = false;
+    setAwaitingAck(false, false);
+  };
   const getHoldWaitMs = () => Math.max(0, glideUntil - Date.now());
   const cancel = () => {
     clearStepTimer();
@@ -56,11 +65,11 @@ export function createMovementDriver(opts: MovementDriverOptions): MovementDrive
 
   const markAwaitingAck = () => {
     clearAckTimer();
-    awaitingRemoteStepAck = true;
+    setAwaitingAck(true, false);
     ackTimer = setTimeout(() => {
       ackTimer = null;
-      awaitingRemoteStepAck = false;
       pendingGuidedShift = false;
+      setAwaitingAck(false, true);
       scheduleTick();
     }, 2500);
   };
@@ -138,7 +147,6 @@ export function createMovementDriver(opts: MovementDriverOptions): MovementDrive
     markAwaitingAck,
     onRemoteStateAccepted: (prev, next) => {
       clearAckTimer();
-      awaitingRemoteStepAck = false;
       if (pendingGuidedShift) {
         const progressed =
           !prev ||
@@ -148,6 +156,7 @@ export function createMovementDriver(opts: MovementDriverOptions): MovementDrive
         if (progressed) guidedChoices.shift();
         pendingGuidedShift = false;
       }
+      setAwaitingAck(false, false);
     },
     isAwaitingAck: () => awaitingRemoteStepAck,
     getHoldWaitMs,

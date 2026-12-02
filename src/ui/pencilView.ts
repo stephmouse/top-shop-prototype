@@ -7,7 +7,7 @@ import { setLabelWithKbd } from './choiceUi';
 import { getContrastInk } from './hudView';
 import { getDisplayPlayerColor } from './themeConfig';
 
-type DispatchFn = (action: GameAction) => void;
+type DispatchFn = (action: GameAction) => boolean | void;
 
 const FACE_COUNT = 9;
 const FACE_ANGLE = 360 / FACE_COUNT; // 40deg
@@ -148,7 +148,6 @@ export function renderPencilPanel(
   let stopFromAngle = angleDeg;
   let stopToAngle = angleDeg;
   let chosenFace: PencilFace = faces[0]!;
-  let hasDispatched = false;
 
   const wrap = Object.assign(document.createElement('div'), { className: 'pencil-panel' });
   const stage = Object.assign(document.createElement('div'), { className: 'pencil-stage' });
@@ -226,8 +225,7 @@ export function renderPencilPanel(
   setLabelWithKbd(quickBtn, 'Quick Roll', ' (Q)');
   quickBtn.dataset.hotkey = 'q';
   quickBtn.addEventListener('click', () => {
-    cancelPencilAnimation();
-    dispatch({ type: 'ROLL_PENCIL' });
+    if (dispatch({ type: 'ROLL_PENCIL' }) !== false) cancelPencilAnimation();
   });
   controls.append(primaryBtn, quickBtn);
   wrap.appendChild(controls);
@@ -249,8 +247,6 @@ export function renderPencilPanel(
   applyAngle(angleDeg);
 
   const commitRoll = () => {
-    if (hasDispatched) return;
-    hasDispatched = true;
     if (activeHoldTimerId !== null) {
       window.clearTimeout(activeHoldTimerId);
       activeHoldTimerId = null;

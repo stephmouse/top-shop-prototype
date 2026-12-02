@@ -32,7 +32,7 @@ export interface GameRendererOptions {
   netSession: MultiplayerSession;
   moveDriver: MovementDriver;
   soundFx: SoundFxController;
-  dispatch: (action: GameAction) => void;
+  dispatch: (action: GameAction) => boolean | void;
   onOpenSetup: () => void;
   onOpenVictory?: () => void;
   onMatchEnded?: () => void;
@@ -53,6 +53,7 @@ export interface GameRenderer {
   clearHoverState: () => void;
   resetVisualState: () => void;
   setShowRoutes: (show: boolean) => void;
+  setAwaitingAck: (awaiting: boolean, timedOut?: boolean) => void;
   showTurnPing: (fromName: string, targetPlayerName: string, targetPlayerId: string) => void;
   renderSessionUi: () => void;
   render: () => void;
@@ -194,8 +195,70 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
   setMobileBottomTab('actions');
 
   const actionBox = mk('div', 'panel-box action-panel-box');
+  const actionAckBannerEl = mk('div', 'net-ack-banner');
+  actionAckBannerEl.hidden = true;
+  actionAckBannerEl.setAttribute('role', 'status');
+  actionAckBannerEl.setAttribute('aria-live', 'polite');
+  const actionContentEl = mk('div', 'action-panel-content');
+  actionBox.append(actionAckBannerEl, actionContentEl);
   const logBox = mk('div', 'panel-box calendar-log-panel');
   bottomGrid.append(mobileTabsEl, actionBox, logBox);
+
+  let ackShowTimer: number | null = null;
+  let ackTimeoutBannerTimer: number | null = null;
+
+  function clearAckBannerTimers(): void {
+    if (ackShowTimer !== null) {
+      window.clearTimeout(ackShowTimer);
+      ackShowTimer = null;
+    }
+    if (ackTimeoutBannerTimer !== null) {
+      window.clearTimeout(ackTimeoutBannerTimer);
+      ackTimeoutBannerTimer = null;
+    }
+  }
+
+  function hideAckBanner(): void {
+    clearAckBannerTimers();
+    actionAckBannerEl.hidden = true;
+    actionAckBannerEl.className = 'net-ack-banner';
+    actionAckBannerEl.textContent = '';
+  }
+
+  function setAwaitingAck(awaiting: boolean, timedOut = false): void {
+    actionBox.classList.toggle('is-awaiting-ack', awaiting);
+    boardStageEl.classList.toggle('is-awaiting-ack', awaiting);
+    actionBox.setAttribute('aria-busy', awaiting ? 'true' : 'false');
+    clearAckBannerTimers();
+
+    if (awaiting) {
+      actionAckBannerEl.hidden = true;
+      actionAckBannerEl.className = 'net-ack-banner';
+      actionAckBannerEl.textContent = '';
+      ackShowTimer = window.setTimeout(() => {
+        ackShowTimer = null;
+        actionAckBannerEl.className = 'net-ack-banner';
+        actionAckBannerEl.textContent = '⏳ Waiting for host…';
+        actionAckBannerEl.hidden = false;
+      }, 350);
+      return;
+    }
+
+    if (timedOut) {
+      actionAckBannerEl.className = 'net-ack-banner is-timeout';
+      actionAckBannerEl.textContent = "⚠ Host didn't respond in time — please try again.";
+      actionAckBannerEl.hidden = false;
+      ackTimeoutBannerTimer = window.setTimeout(() => {
+        ackTimeoutBannerTimer = null;
+        actionAckBannerEl.hidden = true;
+        actionAckBannerEl.className = 'net-ack-banner';
+        actionAckBannerEl.textContent = '';
+      }, 3500);
+      return;
+    }
+
+    hideAckBanner();
+  }
 
   function clearLandingLock(): void {
     if (landingLockTimer !== null) {
@@ -204,16 +267,19 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     }
     landingLockUntil = 0;
     actionBox.classList.remove('is-landing-guard');
+    boardStageEl.classList.remove('is-landing-guard');
   }
 
   function armLandingLock(): void {
     clearLandingLock();
     landingLockUntil = Date.now() + LANDING_LOCK_MS;
     actionBox.classList.add('is-landing-guard');
+    boardStageEl.classList.add('is-landing-guard');
     landingLockTimer = window.setTimeout(() => {
       landingLockTimer = null;
       landingLockUntil = 0;
       actionBox.classList.remove('is-landing-guard');
+      boardStageEl.classList.remove('is-landing-guard');
     }, LANDING_LOCK_MS);
   }
 
@@ -272,7 +338,7 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     lastRenderedRemoteSpin = remoteSpin;
     lastRenderedRemoteStop = remoteStop;
     lastRenderedReconnecting = reconnecting;
-    renderActionPanel(actionBox, state, options.dispatch, {
+    renderActionPanel(actionContentEl, state, options.dispatch, {
       onOpenSetup: netSession.getRole() === 'guest' ? undefined : options.onOpenSetup,
       onOpenVictory: options.onOpenVictory,
       readOnly: !canAct,
@@ -305,13 +371,16 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
       syncedSignatures: currentSignatures(),
       shopPick: canAct ? buildBoardShopPick(state, options.dispatch, refreshPickUi, hoveredPickShopId) : null,
       onInspectShop: options.onInspectShop,
-      onSelectNextStep: (opt) =>
+      onSelectNextStep: (opt) => {
+        if (moveDriver.isAwaitingAck()) return;
         options.dispatch(
           state.phase === 'CHOOSE_DIRECTION' && opt.direction
             ? { type: 'CHOOSE_DIRECTION', direction: opt.direction }
             : { type: 'ADVANCE_STEP' }
-        ),
+        );
+      },
       onSelectEndTarget: (target) => {
+        if (moveDriver.isAwaitingAck() || Date.now() < landingLockUntil) return;
         if (netSession.isLocalTurn(options.getState())) {
           hoveredEndTileId = null;
           moveDriver.startGuidedWalk(target.queuedChoices);
@@ -353,6 +422,10 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
     },
     resetVisualState: () => {
       clearLandingLock();
+      hideAckBanner();
+      actionBox.classList.remove('is-awaiting-ack');
+      boardStageEl.classList.remove('is-awaiting-ack');
+      actionBox.setAttribute('aria-busy', 'false');
       clearDeferredFocus();
       cancelPencilAnimation();
       closeActiveColorPickerPopover(true);
@@ -370,6 +443,7 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
       showRoutes = show;
       drawRoutes();
     },
+    setAwaitingAck,
     showTurnPing: (fromName, targetPlayerName, targetPlayerId) => {
       soundFx.playTurnPing();
       fxOverlay.showTurnPing(fromName, targetPlayerName, targetPlayerId);
@@ -383,6 +457,9 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
       const canAct = netSession.isLocalTurn(state);
       const remoteSpin = netSession.isRemotePencilSpinning();
       const remoteStop = netSession.getRemotePencilStopFace();
+      if (!moveDriver.isAwaitingAck() && actionAckBannerEl.classList.contains('is-timeout')) {
+        hideAckBanner();
+      }
       const reconnecting = netSession.isReconnecting();
       turnCue.sync(state, canAct);
 
@@ -475,6 +552,9 @@ export function createGameRenderer(options: GameRendererOptions): GameRenderer {
         }
       }
 
+      if (!moveDriver.isAwaitingAck() && actionAckBannerEl.classList.contains('is-timeout')) {
+        hideAckBanner();
+      }
       const reconnecting = netSession.isReconnecting();
       const cosmeticOnly = isCosmeticProfileOnlyChange(prev, state);
       const preserveActionBox =

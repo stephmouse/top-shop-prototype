@@ -335,7 +335,10 @@ export function createHostRouter(
 
       if (raw.type === 'ACTION_REQUEST') {
         const inEscalator = curState.phase === 'ESCALATOR_RIDE' || curState.phase === 'ESCALATOR_UNDO';
-        if (inEscalator && raw.action.type !== 'ADVANCE_STEP') return;
+        if (inEscalator && raw.action.type !== 'ADVANCE_STEP') {
+          sendTargetSync(sender, curState, raw.reqId);
+          return;
+        }
         if (raw.seq !== seq) {
           sendTargetSync(sender, curState, raw.reqId);
           return;

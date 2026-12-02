@@ -15,7 +15,7 @@ import { createChoiceButton, decorateChoiceButton, makeChoiceHeaderRow, makeKbdH
 import { setMoneyText } from './moneyText';
 import { getActiveThemePreferences, getDisplayPlayerColor } from './themeConfig';
 
-export type DispatchFn = (action: GameAction) => void;
+export type DispatchFn = (action: GameAction) => boolean | void;
 
 export function makePanelButton(
   label: string,
@@ -80,8 +80,9 @@ function appendStorePickerStep(
     getCancelLabel(state, mode),
     () => {
       onHoverShop?.(null);
-      setDeliverSelectedShopId(state, null);
-      dispatch({ type: 'SKIP_DELIVER' });
+      if (dispatch({ type: 'SKIP_DELIVER' }) !== false) {
+        setDeliverSelectedShopId(state, null);
+      }
     },
     {
       primary: noDeliverChoices,
@@ -175,8 +176,9 @@ function appendRestockStep(
     'Confirm Delivery',
     () => {
       onHoverShop?.(null);
-      setDeliverSelectedShopId(state, null);
-      dispatch({ type: 'DELIVER_ITEMS', shopId: shop.id, order });
+      if (dispatch({ type: 'DELIVER_ITEMS', shopId: shop.id, order }) !== false) {
+        setDeliverSelectedShopId(state, null);
+      }
     },
     { primary: true, confirm: true }
   );
@@ -333,8 +335,9 @@ export function renderDeliverPanel(
         'Skip Delivery',
         () => {
           onHoverShop?.(null);
-          setDeliverSelectedShopId(state, null);
-          dispatch({ type: 'SKIP_DELIVER' });
+          if (dispatch({ type: 'SKIP_DELIVER' }) !== false) {
+            setDeliverSelectedShopId(state, null);
+          }
         },
         { primary: true, confirm: true, skip: true }
       );

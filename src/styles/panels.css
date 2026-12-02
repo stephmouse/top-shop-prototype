@@ -141,6 +141,23 @@
   color: var(--tint-warn-ink);
 }
 
+.net-ack-banner {
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--tint-info-bg);
+  border: 1px solid var(--status-info);
+  color: var(--tint-info-ink);
+}
+
+.net-ack-banner.is-timeout {
+  background: var(--tint-warn-bg);
+  border-color: var(--status-warn);
+  color: var(--tint-warn-ink);
+}
+
 .move-control-bar {
   display: flex;
   flex-wrap: wrap;
@@ -257,6 +274,16 @@
 .panel-box.is-landing-guard .action-stack {
   pointer-events: none;
   opacity: 0.72;
+}
+
+.panel-box.is-awaiting-ack {
+  cursor: wait;
+}
+
+.panel-box.is-awaiting-ack .action-stack {
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 150ms ease 140ms;
 }
 
 .lot-group {

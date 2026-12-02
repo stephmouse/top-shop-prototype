@@ -10,7 +10,7 @@ import { getActivePlayer } from '../engine/helpers';
 import type { GameState } from '../engine/types';
 import { createChoiceButton, makeChoiceHeaderRow } from './choiceUi';
 
-type DispatchFn = (action: GameAction) => void;
+type DispatchFn = (action: GameAction) => boolean | void;
 
 function mkStyleSelect(initial: WalkSoundStyle, ariaLabel: string): HTMLSelectElement {
   const sel = document.createElement('select');
