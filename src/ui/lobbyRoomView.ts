@@ -9,6 +9,7 @@ import { createAvatarElement } from './avatarSvg';
 import { setLabelWithKbd } from './choiceUi';
 import { createColorPickerButton, PLAYER_COLOR_SWATCHES } from './colorPickerButton';
 import { resolvePlayerAvatar } from './hudView';
+import { copyDiagnosticText, createNetLogSection } from './netLogSection';
 import { createProfileEditorRow, isMatchInProgress } from './playerProfile';
 import type { UserProfile } from './playerProfile';
 
@@ -59,34 +60,6 @@ function mkDot(color: string): HTMLElement {
   return dot;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (typeof window !== 'undefined' && window.isSecureContext !== false && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch { /* Fall back to textarea selection copy */ }
-  try {
-    if (typeof document === 'undefined') return false;
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
-    document.body.appendChild(area);
-    const prevFocus = document.activeElement as HTMLElement | null;
-    try {
-      area.focus();
-      area.select();
-      area.setSelectionRange(0, text.length);
-      return document.execCommand('copy');
-    } finally {
-      area.remove();
-      prevFocus?.focus?.({ preventScroll: true });
-    }
-  } catch { /* Clipboard unavailable */ }
-  return false;
-}
-
 function flashCopiedButton(btn: HTMLButtonElement, baseLabel: string): void {
   btn.textContent = 'Copied!';
   window.setTimeout(() => {
@@ -122,7 +95,7 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
   const inviteUrl = `${origin}?room=${roster.roomCode}`;
   const shareRow = mk('div', 'setup-btn-row');
   const copyCodeBtn = mkBtn('Copy Room Code', () => {
-    void copyText(roster.roomCode).then((ok) => {
+    void copyDiagnosticText(roster.roomCode).then((ok) => {
       if (ok) flashCopiedButton(copyCodeBtn, 'Copy Room Code');
       showStatus(ok ? `Copied code ${roster.roomCode}!` : `Copy blocked by browser — room code: ${roster.roomCode}`, !ok);
     });
@@ -130,7 +103,7 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
   const copyLinkBtn = mkBtn(
     'Copy Invite Link',
     () => {
-      void copyText(inviteUrl).then((ok) => {
+      void copyDiagnosticText(inviteUrl).then((ok) => {
         if (ok) flashCopiedButton(copyLinkBtn, 'Copy Invite Link');
         showStatus(ok ? 'Invite link copied!' : `Copy blocked by browser — share link: ${inviteUrl}`, !ok);
       });
@@ -389,5 +362,9 @@ export function renderActiveRoomView(container: HTMLElement, ctx: ActiveRoomView
       peersSec.appendChild(row);
     }
   }
-  container.append(seatsSec, peersSec);
+  container.append(
+    seatsSec,
+    peersSec,
+    createNetLogSection({ netSession, getState: () => state, onStatus: showStatus })
+  );
 }

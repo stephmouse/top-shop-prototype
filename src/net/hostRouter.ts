@@ -3,6 +3,7 @@ import type { SignatureStoreSpec } from '../config/signatureStore';
 import type { GameAction } from '../engine/actions';
 import type { GameState, PencilFace } from '../engine/types';
 import { applyPeerSeatProfiles, createAvatarSyncStore } from './avatarSync';
+import type { NetLogInput, NetLogSink } from './netLog';
 import {
   assignSeatOwner,
   createDefaultRoster,
@@ -30,6 +31,7 @@ export interface HostRouterCallbacks {
   onSyncHostState?: (state: GameState) => void;
   onSessionChange: () => void;
   onTurnPing?: (ping: { fromName: string; targetPlayerId: string; targetPlayerName: string }) => void;
+  onLog?: NetLogSink;
   nowMs?: () => number;
   sendToPeer: (publicId: string, msg: HostToClientMessage) => void;
   broadcast: (msg: HostToClientMessage, excludePublicId?: string) => void;
@@ -69,6 +71,7 @@ export function createHostRouter(
   avatarSync.refreshHostMap(initialState, roster);
   const signatureSync = createSignatureSyncStore();
   signatureSync.refreshHostMap(initialState, roster);
+  const logHost = (input: Omit<NetLogInput, 'role'>) => callbacks.onLog?.({ ...input, role: 'host' });
 
   function attemptTurnPing(senderId: string, fromName: string): { ok: boolean; waitSec?: number } {
     const curState = callbacks.getState();
@@ -111,6 +114,7 @@ export function createHostRouter(
     signatureSync.removePeerSpec(victim.id);
     deleteTokenMappingsForPeer(victim.id);
     roster = removePeerFromRoster(roster, victim.id);
+    logHost({ cat: 'peer', level: 'warn', event: 'peer_evicted', peerId: victim.id });
     return true;
   }
 
@@ -188,6 +192,17 @@ export function createHostRouter(
       state: packWireGameState(synced),
       pencilSpinning: preservePencilSpin ? remotePencilSpinning : false,
     });
+    logHost({
+      cat: 'sync',
+      event: 'state_sync_out',
+      seq,
+      meta: {
+        phase: synced.phase,
+        turn: synced.turnNumber,
+        activeIdx: synced.activePlayerIndex,
+        preservePencilSpin,
+      },
+    });
     syncAvatars();
     syncSignatures();
   }
@@ -195,9 +210,11 @@ export function createHostRouter(
   function handleHello(msg: Extract<ClientToHostMessage, { type: 'HELLO' }>, sender: HostPeerSender): void {
     let publicId = tokenToPublicId.get(msg.clientToken);
     if (sender.boundPublicId !== null && sender.boundPublicId !== publicId) return;
+    const isReconnect = Boolean(publicId);
 
     if (!publicId) {
       if (roster.peers.length >= MAX_ROOM_PEERS && !evictDisconnectedPeer()) {
+        logHost({ cat: 'peer', level: 'warn', event: 'peer_room_full', detail: `Rejected ${msg.name}` });
         sender.send({ type: 'ERROR', message: 'Room is full.' });
         sender.close();
         return;
@@ -247,6 +264,14 @@ export function createHostRouter(
 
     syncAvatars(sender, publicId);
     syncSignatures(sender, publicId);
+    logHost({
+      cat: 'peer',
+      event: 'peer_hello',
+      peerId: publicId,
+      seq,
+      detail: `${msg.name} ${isReconnect ? 'reconnected' : 'joined'}`,
+      meta: { reconnected: isReconnect, seatChanged },
+    });
     callbacks.onSessionChange();
   }
 
@@ -298,6 +323,12 @@ export function createHostRouter(
 
     handleClientMessage: (raw, sender) => {
       if (!isValidClientMessage(raw) || raw.clientToken === HOST_TOKEN) {
+        logHost({
+          cat: 'peer',
+          level: 'warn',
+          event: 'peer_malformed',
+          peerId: sender.boundPublicId ?? 'unbound',
+        });
         sender.send({ type: 'ERROR', message: 'Malformed action payload.' });
         return;
       }
@@ -307,7 +338,16 @@ export function createHostRouter(
       }
 
       const publicId = sender.boundPublicId;
-      if (!publicId || tokenToPublicId.get(raw.clientToken) !== publicId) return;
+      if (!publicId || tokenToPublicId.get(raw.clientToken) !== publicId) {
+        logHost({
+          cat: 'peer',
+          level: 'warn',
+          event: 'peer_unbound_drop',
+          peerId: publicId ?? 'unbound',
+          meta: { msgType: raw.type },
+        });
+        return;
+      }
 
       if (raw.type === 'PING') {
         sender.send({ type: 'PONG', ts: raw.ts });
@@ -328,6 +368,15 @@ export function createHostRouter(
 
       const curState = callbacks.getState();
       if (roster.seatOwners[curState.activePlayerIndex] !== publicId) {
+        logHost({
+          cat: 'action',
+          level: 'warn',
+          event: 'action_wrong_turn',
+          peerId: publicId,
+          seq,
+          reqId: raw.type === 'ACTION_REQUEST' ? raw.reqId : undefined,
+          meta: { msgType: raw.type, activeIdx: curState.activePlayerIndex },
+        });
         sender.send({ type: 'ERROR', message: 'Not your turn.' });
         if (raw.type === 'ACTION_REQUEST') sendTargetSync(sender, curState, raw.reqId);
         return;
@@ -336,16 +385,59 @@ export function createHostRouter(
       if (raw.type === 'ACTION_REQUEST') {
         const inEscalator = curState.phase === 'ESCALATOR_RIDE' || curState.phase === 'ESCALATOR_UNDO';
         if (inEscalator && raw.action.type !== 'ADVANCE_STEP') {
+          logHost({
+            cat: 'action',
+            level: 'warn',
+            event: 'action_escalator_resync',
+            peerId: publicId,
+            seq,
+            reqId: raw.reqId,
+            meta: { actionType: raw.action.type, phase: curState.phase },
+          });
           sendTargetSync(sender, curState, raw.reqId);
           return;
         }
         if (raw.seq !== seq) {
+          logHost({
+            cat: 'action',
+            level: 'warn',
+            event: 'action_stale_seq',
+            peerId: publicId,
+            seq,
+            reqId: raw.reqId,
+            meta: { clientSeq: raw.seq, hostSeq: seq, actionType: raw.action.type },
+          });
           sendTargetSync(sender, curState, raw.reqId);
           return;
         }
         const nextState = callbacks.onApplyHostAction(raw.action);
-        if (nextState !== curState) syncHostState(nextState);
-        else sendTargetSync(sender, curState, raw.reqId);
+        if (nextState !== curState) {
+          logHost({
+            cat: 'action',
+            event: 'action_applied',
+            peerId: publicId,
+            seq: seq + 1,
+            reqId: raw.reqId,
+            meta: {
+              actionType: raw.action.type,
+              fromPhase: curState.phase,
+              toPhase: nextState.phase,
+              turn: nextState.turnNumber,
+            },
+          });
+          syncHostState(nextState);
+        } else {
+          logHost({
+            cat: 'action',
+            level: 'warn',
+            event: 'action_noop',
+            peerId: publicId,
+            seq,
+            reqId: raw.reqId,
+            meta: { actionType: raw.action.type, phase: curState.phase },
+          });
+          sendTargetSync(sender, curState, raw.reqId);
+        }
         return;
       }
 
@@ -373,6 +465,15 @@ export function createHostRouter(
       roster = upsertPeerInRoster(roster, { ...existing, connected: false }, false);
       callbacks.broadcast({ type: 'ROSTER_SYNC', roster });
       if (wasActive) clearRemoteSpin(activeIdx);
+      logHost({
+        cat: 'peer',
+        level: 'warn',
+        event: 'peer_disconnect',
+        peerId: publicId,
+        seq,
+        detail: `${existing.name} disconnected`,
+        meta: { wasActive },
+      });
       callbacks.onSessionChange();
     },
 
@@ -396,7 +497,14 @@ export function createHostRouter(
     },
 
     assignSeat: (seatIndex, ownerId) => {
-      roster = assignSeatOwner(roster, seatIndex, ownerId || HOST_TOKEN);
+      const targetOwner = ownerId || HOST_TOKEN;
+      roster = assignSeatOwner(roster, seatIndex, targetOwner);
+      logHost({
+        cat: 'peer',
+        event: 'seat_assigned',
+        peerId: targetOwner === HOST_TOKEN ? 'host' : targetOwner,
+        meta: { seatIndex },
+      });
       const { state: synced, changed } = syncSeatProfiles();
       if (changed) {
         syncHostState(synced);
@@ -420,6 +528,7 @@ export function createHostRouter(
       syncAvatars();
       syncSignatures();
       if (wasActive) clearRemoteSpin(activeIdx);
+      logHost({ cat: 'peer', level: 'warn', event: 'peer_kicked', peerId: publicId, seq });
       callbacks.onSessionChange();
     },
   };

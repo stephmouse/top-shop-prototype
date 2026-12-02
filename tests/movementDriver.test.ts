@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInitialGameState } from '../src/engine/state';
+import { createNetLog } from '../src/net/netLog';
 import type { MultiplayerSession } from '../src/net/session';
 import { createMovementDriver } from '../src/ui/movementDriver';
 
@@ -28,6 +29,7 @@ function createMockSession(sendResult = true): MultiplayerSession {
     kickPeer: () => {},
     leaveSession: () => {},
     dispose: () => {},
+    getNetLog: () => createNetLog(),
   } as unknown as MultiplayerSession;
 }
 

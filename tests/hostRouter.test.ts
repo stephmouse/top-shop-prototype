@@ -4,6 +4,7 @@ import { applyAction, createInitialGameState } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { createHostRouter } from '../src/net/hostRouter';
 import type { HostPeerSender } from '../src/net/hostRouter';
+import { createNetLog } from '../src/net/netLog';
 import { HOST_TOKEN, MAX_ROOM_PEERS } from '../src/net/protocol';
 import type { HostToClientMessage } from '../src/net/protocol';
 
@@ -609,5 +610,65 @@ describe('hostRouter security and session flows', () => {
       expect(reply.ackReqId).toBe(99);
       expect(reply.seq).toBe(h.router.getSeq());
     }
+  });
+
+  it('records diagnostic host logs across lifecycle/action events without leaking clientToken', () => {
+    const state = createInitialGameState([{ name: 'Host' }, { name: 'Guest' }], {}, 42, 'stage_0');
+    const netLog = createNetLog(() => 1_700_000_000_000);
+    let cur = state;
+    const conns = new Map<string, MockConn>();
+    const router = createHostRouter('LOG99', state, {
+      getState: () => cur,
+      onApplyHostAction: (action) => {
+        cur = applyAction(cur, action);
+        return cur;
+      },
+      onSyncHostState: (synced) => {
+        cur = synced;
+      },
+      onSessionChange: () => {},
+      onLog: (entry) => netLog.record(entry),
+      sendToPeer: (pid, msg) => conns.get(pid)?.sent.push(msg),
+      broadcast: () => {},
+      closePeer: () => {},
+    });
+
+    const token = 'very_secret_guest_token_abc123';
+    const conn: MockConn = {
+      sent: [],
+      closed: false,
+      sender: {
+        boundPublicId: null,
+        send: (msg) => conn.sent.push(msg),
+        close: () => { conn.closed = true; },
+        onBind: (pid) => {
+          conn.sender.boundPublicId = pid;
+          conns.set(pid, conn);
+        },
+      },
+    };
+
+    router.handleClientMessage({ type: 'HELLO', clientToken: token, name: 'Bob', color: '#3498db' }, conn.sender);
+    router.assignSeat(0, 'guest_1');
+    router.handleClientMessage(
+      { type: 'ACTION_REQUEST', clientToken: token, seq: 1, reqId: 1, action: { type: 'ROLL_PENCIL', chosenFace: 3 } },
+      conn.sender
+    );
+    router.handleClientMessage(
+      { type: 'ACTION_REQUEST', clientToken: token, seq: router.getSeq(), reqId: 2, action: { type: 'ROLL_PENCIL', chosenFace: 4 } },
+      conn.sender
+    );
+    router.handlePeerDisconnect('guest_1');
+
+    const events = netLog.getEntries().map((e) => e.event);
+    expect(events).toContain('peer_hello');
+    expect(events).toContain('seat_assigned');
+    expect(events).toContain('action_stale_seq');
+    expect(events).toContain('action_applied');
+    expect(events).toContain('state_sync_out');
+    expect(events).toContain('peer_disconnect');
+
+    const serialized = JSON.stringify(netLog.getEntries());
+    expect(serialized).not.toContain(token);
   });
 });

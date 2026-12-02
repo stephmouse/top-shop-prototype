@@ -11,6 +11,8 @@ import { classifyRemoteStateTransition, createGuestTransport, shouldAcceptAction
 import type { RemoteStateSyncMeta } from './guestTransport';
 import { createHostRouter } from './hostRouter';
 import type { HostRouter } from './hostRouter';
+import { createNetLog } from './netLog';
+import type { NetLogStore } from './netLog';
 import {
   canClientAct,
   generateRoomCode,
@@ -65,6 +67,7 @@ export interface MultiplayerSession {
   }) => void;
   kickPeer: (peerId: string) => void;
   disconnect: () => void;
+  getNetLog: () => NetLogStore;
 }
 
 /** Coordinates host-authoritative or guest WebRTC multiplayer sessions over PeerJS. */
@@ -77,6 +80,7 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
   let hostRouter: HostRouter | null = null;
   let hostBackoff: ReconnectBackoff | null = null;
   const connByPublicId = new Map<string, DataConnection>();
+  const netLog = createNetLog();
 
   const guest = createGuestTransport({
     getState: callbacks.getState,
@@ -85,6 +89,7 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
     onSessionChange: callbacks.onSessionChange,
     onTurnPing: callbacks.onTurnPing,
     onError: callbacks.onError,
+    onLog: (entry) => netLog.record(entry),
     onLostSession: () => {
       if (role === 'guest') role = 'offline';
     },
@@ -142,16 +147,23 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
       });
     });
 
-    const handleDrop = () => {
+    const handleDrop = (reason: string) => {
       if (gen !== hostGeneration) return;
       release();
+      netLog.record({
+        role: 'host',
+        cat: 'lifecycle',
+        level: 'warn',
+        event: reason === 'error' ? 'host_conn_error' : 'host_conn_closed',
+        peerId: boundPublicId ?? 'unbound',
+      });
       if (!boundPublicId || connByPublicId.get(boundPublicId) !== conn) return;
       connByPublicId.delete(boundPublicId);
       hostRouter?.handlePeerDisconnect(boundPublicId);
     };
 
-    conn.on('close', handleDrop);
-    conn.on('error', handleDrop);
+    conn.on('close', () => handleDrop('close'));
+    conn.on('error', () => handleDrop('error'));
   }
 
   function hostRoom(customCode?: string): Promise<string> {
@@ -162,12 +174,14 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
 
     role = 'host';
     hostRoomCode = code;
+    netLog.record({ role: 'host', cat: 'lifecycle', event: 'host_room_start', detail: `Hosting room ${code}` });
     hostRouter = createHostRouter(code, callbacks.getState(), {
       getState: callbacks.getState,
       onApplyHostAction: callbacks.onApplyHostAction,
       onSyncHostState: callbacks.onSyncHostState,
       onSessionChange: callbacks.onSessionChange,
       onTurnPing: callbacks.onTurnPing,
+      onLog: (entry) => netLog.record(entry),
       sendToPeer: (publicId, msg) => {
         const c = connByPublicId.get(publicId);
         if (c?.open) c.send(msg);
@@ -184,6 +198,7 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
       const timer = setTimeout(() => {
         if (settled || gen !== hostGeneration) return;
         settled = true;
+        netLog.record({ role: 'host', cat: 'error', level: 'error', event: 'host_timeout', detail: 'Timed out creating room.' });
         cleanup();
         reject(new Error('Timed out creating room.'));
         callbacks.onSessionChange();
@@ -202,6 +217,13 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
         },
         () => {
           if (gen === hostGeneration) {
+            netLog.record({
+              role: 'host',
+              cat: 'error',
+              level: 'error',
+              event: 'host_signaling_reconnect_exhausted',
+              detail: 'Signaling server unreachable',
+            });
             callbacks.onError?.(
               'Signaling server unreachable — active players stay connected, but new joins are paused.'
             );
@@ -212,6 +234,7 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
       p.on('open', () => {
         if (gen !== hostGeneration) return;
         backoff.reset();
+        netLog.record({ role: 'host', cat: 'lifecycle', event: 'host_open', detail: `Room ${code} open` });
         if (!settled) {
           settled = true;
           clearTimeout(timer);
@@ -220,15 +243,26 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
         }
       });
       p.on('disconnected', () => {
-        if (gen === hostGeneration && !p.destroyed) backoff.schedule();
+        if (gen === hostGeneration && !p.destroyed) {
+          netLog.record({ role: 'host', cat: 'lifecycle', level: 'warn', event: 'host_signaling_disconnected' });
+          backoff.schedule();
+        }
       });
       p.on('connection', (conn) => {
         if (gen !== hostGeneration) return;
         if (openConns >= MAX_ROOM_PEERS * 2) {
+          netLog.record({
+            role: 'host',
+            cat: 'peer',
+            level: 'warn',
+            event: 'host_conn_limit_drop',
+            meta: { openConns },
+          });
           conn.close();
           return;
         }
         openConns++;
+        netLog.record({ role: 'host', cat: 'peer', event: 'host_conn_incoming', meta: { openConns } });
         attachGuestConnection(conn, gen, () => {
           openConns = Math.max(0, openConns - 1);
         });
@@ -239,11 +273,14 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
         if (!settled) {
           settled = true;
           clearTimeout(timer);
+          netLog.record({ role: 'host', cat: 'error', level: 'error', event: 'host_peer_error', detail: msg });
           cleanup();
           reject(new Error(msg));
         } else if (isTransientSignalingError(err) && !backoff.isExhausted()) {
+          netLog.record({ role: 'host', cat: 'lifecycle', level: 'warn', event: 'host_peer_signaling_retry', detail: msg });
           console.warn('[TopShop Net] Host signaling error (retrying):', msg);
         } else {
+          netLog.record({ role: 'host', cat: 'error', level: 'error', event: 'host_peer_error', detail: msg });
           callbacks.onError?.(msg);
         }
         callbacks.onSessionChange();
@@ -290,7 +327,22 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
         return false;
       }
       const next = callbacks.onApplyHostAction(action);
-      if (role === 'host' && next !== curState) hostRouter?.syncHostState(next);
+      if (role === 'host' && next !== curState) {
+        netLog.record({
+          role: 'host',
+          cat: 'action',
+          event: 'host_local_action',
+          peerId: 'host',
+          seq: (hostRouter?.getSeq() ?? 0) + 1,
+          meta: {
+            actionType: action.type,
+            fromPhase: curState.phase,
+            toPhase: next.phase,
+            turn: next.turnNumber,
+          },
+        });
+        hostRouter?.syncHostState(next);
+      }
       return next !== curState;
     },
     broadcastHostState: (nextState, preservePencilSpin = false) => {
@@ -315,8 +367,12 @@ export function createMultiplayerSession(callbacks: MultiplayerSessionCallbacks)
       if (role === 'host') hostRouter?.kickPeer(peerId);
     },
     disconnect: () => {
+      if (role !== 'offline') {
+        netLog.record({ role, cat: 'lifecycle', event: 'disconnect', detail: 'User disconnected from room.' });
+      }
       cleanup();
       callbacks.onSessionChange();
     },
+    getNetLog: () => netLog,
   };
 }

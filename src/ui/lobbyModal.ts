@@ -6,6 +6,7 @@ import type { ConnectedPeerInfo } from '../net/protocol';
 import type { MultiplayerSession } from '../net/session';
 import { closeActiveColorPickerPopover, isColorPickerOpenIn, onColorPickerPopoverClose } from './colorPickerButton';
 import { addLobbySection, mk, mkBtn, renderActiveRoomView } from './lobbyRoomView';
+import { createNetLogSection } from './netLogSection';
 import {
   createProfileEditorRow,
   GUEST_PROFILE_STORAGE_KEY,
@@ -196,6 +197,15 @@ export function createLobbyModal(options: LobbyModalOptions): LobbyModalControll
       bodyEl.append(profileSec, joinSec);
     } else {
       bodyEl.append(profileSec, hostSec, joinSec);
+    }
+    if (options.netSession.getNetLog().getEntries().length > 0) {
+      bodyEl.appendChild(
+        createNetLogSection({
+          netSession: options.netSession,
+          getState: options.getState,
+          onStatus: showStatus,
+        })
+      );
     }
   }
 

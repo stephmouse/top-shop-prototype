@@ -13,6 +13,7 @@ import {
   PEER_ICE_CONFIG,
 } from './avatarSync';
 import type { ReconnectBackoff } from './avatarSync';
+import type { NetLogInput, NetLogSink } from './netLog';
 import {
   canClientAct,
   getOrCreateClientToken,
@@ -61,6 +62,7 @@ export interface GuestTransportCallbacks {
   onSessionChange: () => void;
   onTurnPing?: (ping: { fromName: string; targetPlayerId: string; targetPlayerName: string }) => void;
   onError?: (message: string) => void;
+  onLog?: NetLogSink;
   onLostSession: () => void;
 }
 
@@ -115,6 +117,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
   let pingLastAt = -Infinity;
   let pingRecent: number[] = [];
   let pingBlockedUntil = 0;
+  const logGuest = (input: Omit<NetLogInput, 'role'>) => callbacks.onLog?.({ ...input, role: 'guest' });
 
   const avatarSync = createAvatarSyncStore();
   const signatureSync = createSignatureSyncStore();
@@ -175,12 +178,14 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
     clientToken = getOrCreateGuestToken(code);
     roomCode = code;
     profile = { ...nextProfile };
+    logGuest({ cat: 'lifecycle', event: 'join_start', detail: `Joining room ${code}` });
 
     return new Promise<void>((resolve, reject) => {
       let settled = false;
 
       const failPermanent = (msg: string) => {
         if (gen !== generation) return;
+        logGuest({ cat: 'error', level: 'error', event: 'session_failed', detail: msg });
         const wasSettled = settled;
         settled = true;
         cleanup();
@@ -197,6 +202,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
         if (gen !== generation || !active || !backoff) return;
         teardownSocket();
         reconnecting = true;
+        logGuest({ cat: 'lifecycle', level: 'warn', event: 'reconnect_scheduled', seq });
         callbacks.onSessionChange();
         backoff.schedule();
       };
@@ -206,13 +212,35 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
         if (raw.type === 'PONG') return;
         if (raw.type === 'WELCOME' || raw.type === 'STATE_SYNC') {
           const hydrated = hydrateWireGameState(raw.state);
-          if (!hydrated) return;
+          if (!hydrated) {
+            logGuest({ cat: 'error', level: 'error', event: 'state_hydrate_fail', seq: raw.seq });
+            return;
+          }
           const isWelcome = raw.type === 'WELCOME';
           const isInitialJoin = isWelcome && !settled;
           if (!isWelcome) {
-            if (raw.seq < seq) return;
+            if (raw.seq < seq) {
+              logGuest({
+                cat: 'sync',
+                level: 'warn',
+                event: 'state_sync_stale',
+                seq: raw.seq,
+                reqId: raw.ackReqId,
+                meta: { guestSeq: seq, hostSeq: raw.seq },
+              });
+              return;
+            }
             if (raw.seq === seq) {
-              if (shouldAcceptActionAck(raw.ackReqId, pendingReqId)) {
+              const accepted = shouldAcceptActionAck(raw.ackReqId, pendingReqId);
+              logGuest({
+                cat: 'sync',
+                level: accepted ? 'info' : 'warn',
+                event: 'action_ack_rx',
+                seq: raw.seq,
+                reqId: raw.ackReqId,
+                meta: { accepted, pendingReqId: pendingReqId ?? null },
+              });
+              if (accepted) {
                 pendingReqId = null;
                 callbacks.onActionAck?.();
               }
@@ -230,12 +258,28 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
               connectTimer = null;
             }
             heartbeat.start();
+            logGuest({
+              cat: 'lifecycle',
+              event: 'welcome_rx',
+              peerId: myPeerId,
+              seq: raw.seq,
+              meta: { wasReconnecting, phase: hydrated.phase, turn: hydrated.turnNumber },
+            });
             if (!settled) {
               settled = true;
               resolve();
             } else if (wasReconnecting) {
               callbacks.onSessionChange();
             }
+          }
+          if (!isWelcome) {
+            logGuest({
+              cat: 'sync',
+              event: 'state_sync_rx',
+              seq: raw.seq,
+              reqId: raw.ackReqId,
+              meta: { phase: hydrated.phase, turn: hydrated.turnNumber, activeIdx: hydrated.activePlayerIndex },
+            });
           }
           pendingReqId = null;
           seq = raw.seq;
@@ -269,6 +313,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
             targetPlayerName: raw.targetPlayerName,
           });
         } else if (raw.type === 'ERROR') {
+          logGuest({ cat: 'error', level: 'error', event: 'host_error_rx', seq, detail: raw.message });
           if (!settled || raw.message === 'You were removed by the host.') failPermanent(raw.message);
           else callbacks.onError?.(raw.message);
         }
@@ -282,6 +327,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
         const p = (peer = new Peer({ config: PEER_ICE_CONFIG }));
         const onDrop = (msg: string) => {
           if (gen !== generation || attempt !== connAttempt) return;
+          logGuest({ cat: 'lifecycle', level: 'warn', event: 'conn_drop', seq, detail: msg });
           if (!settled) failPermanent(msg);
           else scheduleReconnect();
         };
@@ -302,6 +348,7 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
 
           conn.on('open', () => {
             if (gen !== generation || attempt !== connAttempt) return;
+            logGuest({ cat: 'lifecycle', event: 'conn_open', meta: { attempt } });
             conn.send({
               type: 'HELLO',
               clientToken,
@@ -328,6 +375,12 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
           if (!settled || !hostConn?.open) {
             onDrop(err.message || 'Failed to connect to room.');
           } else {
+            logGuest({
+              cat: 'error',
+              level: 'warn',
+              event: 'signaling_error_ignored',
+              detail: err.message || String(err.type || ''),
+            });
             console.warn(
               '[TopShop Net] Ignoring transient guest signaling error (P2P still open):',
               err.message || err.type
@@ -366,14 +419,37 @@ export function createGuestTransport(callbacks: GuestTransportCallbacks): GuestT
         !canClientAct('guest', roster, myPeerId, curState.activePlayerIndex) ||
         !isValidGameAction(action)
       ) {
+        logGuest({
+          cat: 'action',
+          level: 'warn',
+          event: 'action_send_blocked',
+          seq,
+          meta: { actionType: action.type, active, reconnecting },
+        });
         return false;
       }
       if (!hostConn?.open) {
+        logGuest({
+          cat: 'action',
+          level: 'warn',
+          event: 'action_send_blocked',
+          seq,
+          detail: 'Host channel closed',
+          meta: { actionType: action.type },
+        });
         callbacks.onError?.('Not connected to host.');
         return false;
       }
       const reqId = ++nextReqId;
       pendingReqId = reqId;
+      logGuest({
+        cat: 'action',
+        event: 'action_send',
+        peerId: myPeerId || undefined,
+        seq,
+        reqId,
+        meta: { actionType: action.type, phase: curState.phase },
+      });
       hostConn.send({ type: 'ACTION_REQUEST', clientToken, seq, reqId, action } satisfies ClientToHostMessage);
       return true;
     },

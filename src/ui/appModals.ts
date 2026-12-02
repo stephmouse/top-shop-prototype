@@ -138,6 +138,7 @@ export function createAppModals(options: AppModalsOptions): AppModals {
   const debugDrawer = createDebugDrawer({
     getState: options.getState,
     getRole: () => netSession.getRole(),
+    netSession,
     onApplyDebugState: options.onApplyDebugState,
     onDispatchAction: options.onDispatchAction,
     onVisibilityChange: () => syncTopbar(),

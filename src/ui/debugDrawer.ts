@@ -4,6 +4,7 @@ import { formatCalendarDate } from '../engine/eventDraw';
 import { formatShopRef, formatTileCoord, getActivePlayer } from '../engine/helpers';
 import type { GameState } from '../engine/types';
 import type { NetRole } from '../net/protocol';
+import type { MultiplayerSession } from '../net/session';
 import {
   debugAdjustPlayer,
   debugAdvanceMonth,
@@ -17,6 +18,7 @@ import {
   debugTriggerVictory,
 } from './debugActions';
 import { addLobbySection, mk, mkBtn } from './lobbyRoomView';
+import { createNetLogSection } from './netLogSection';
 
 const DEBUG_UNLOCK_KEY = 'top_shop_debug_unlocked_v1';
 
@@ -43,6 +45,7 @@ export function setDebugUnlocked(unlocked: boolean): void {
 export interface DebugDrawerOptions {
   getState: () => GameState;
   getRole: () => NetRole;
+  netSession?: MultiplayerSession;
   onApplyDebugState: (next: GameState) => void;
   onDispatchAction: (action: GameAction) => void;
   onVisibilityChange?: () => void;
@@ -336,6 +339,18 @@ export function createDebugDrawer(options: DebugDrawerOptions): DebugDrawerContr
     );
     vicSec.append(seedBtn, winSelRow, winRow);
     body.appendChild(vicSec);
+
+    if (options.netSession) {
+      const logSec = addLobbySection('Network / Host Log', 'debug-section');
+      logSec.appendChild(
+        createNetLogSection({
+          netSession: options.netSession,
+          getState: options.getState,
+          compact: true,
+        })
+      );
+      body.appendChild(logSec);
+    }
 
     drawer.appendChild(body);
 

@@ -148,7 +148,20 @@ const moveDriver = createMovementDriver({
   getState: () => state,
   isAutoStepEnabled: () => autoStepEnabled,
   onApplyHostAction: applyHostAction,
-  onAwaitingAckChange: (awaiting, timedOut) => renderer?.setAwaitingAck(awaiting, timedOut),
+  onAwaitingAckChange: (awaiting, timedOut) => {
+    if (timedOut) {
+      netSession.getNetLog().record({
+        level: 'warn',
+        role: netSession.getRole(),
+        cat: 'action',
+        event: 'guest_ack_timeout',
+        seq: netSession.getSeq(),
+        detail: 'No host reply within 2500ms; unlocked controls.',
+        meta: { phase: state.phase, turn: state.turnNumber },
+      });
+    }
+    renderer?.setAwaitingAck(awaiting, timedOut);
+  },
 });
 
 function commitMatchState(nextState: GameState, nextSetup: MatchSetupData): void {

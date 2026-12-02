@@ -674,3 +674,61 @@ button.is-danger {
   background: var(--tint-bad-bg);
   color: var(--tint-bad-ink);
 }
+
+.net-log-details {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-deep);
+  padding: 8px 10px;
+}
+
+.net-log-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+}
+
+.net-log-controls {
+  margin-top: 8px;
+}
+
+.net-log-viewer {
+  margin-top: 8px;
+  max-height: 200px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  display: grid;
+  gap: 3px;
+}
+
+.net-log-line {
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.net-log-line.is-warn {
+  color: var(--tint-warn-ink);
+  background: var(--tint-warn-bg);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.net-log-line.is-error {
+  color: var(--tint-bad-ink);
+  background: var(--tint-bad-bg);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.net-log-compact {
+  display: grid;
+  gap: 6px;
+}
