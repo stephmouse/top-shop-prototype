@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hexToHsv, hsvToHex, normalizeHex } from '../src/ui/colorPicker';
+import { hexToHsv, hsvToHex, normalizeHex, normalizeHex6 } from '../src/ui/colorPicker';
 import { computePopoverPosition } from '../src/ui/colorPickerButton';
 
 const SRC_SOURCES = import.meta.glob<string>('../src/**/*.ts', {
@@ -15,6 +15,13 @@ describe('colorPicker hex/HSV helpers', () => {
     expect(normalizeHex(' #f90 ')).toBe('#ff9900');
     expect(normalizeHex('#12345')).toBeNull();
     expect(normalizeHex('nope')).toBeNull();
+
+    // Live-typing validator rejects 3-digit prefixes so backspacing cannot snap early
+    expect(normalizeHex6('#123456')).toBe('#123456');
+    expect(normalizeHex6('38BDF8')).toBe('#38bdf8');
+    expect(normalizeHex6('#123')).toBeNull();
+    expect(normalizeHex6('#ABC')).toBeNull();
+    expect(normalizeHex6('f90')).toBeNull();
   });
 
   it('round-trips primaries, neutrals, and pastel colors between hex and HSV', () => {

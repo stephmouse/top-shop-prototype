@@ -2,6 +2,7 @@ import { PLAYER_COLORS } from '../config/balance';
 import { createColorPicker } from './colorPicker';
 import { getContrastInk } from './hudView';
 import { addLobbySection, mk, mkBtn } from './lobbyRoomView';
+import { isEditingFormControl } from './playerProfile';
 import {
   applyThemePreferences,
   COLOR_BLIND_OPTIONS,
@@ -48,6 +49,8 @@ const CUSTOM_CHANNELS: ReadonlyArray<{ key: CustomChannel; label: string; swatch
 /** Creates the live-preview Themes, Custom Colors & Color-Blind Accessibility modal. */
 export function createThemeModal(options: ThemeModalOptions): ThemeModalController {
   let visible = false;
+  let updatingCustomColor = false;
+  let pendingRefresh = false;
   let activeChannel: CustomChannel = 'customBg';
   let picker = createColorPicker({ initialColor: '#12161f', onChange: () => {} });
 
@@ -58,6 +61,7 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
   backdrop.appendChild(modal);
 
   const close = () => {
+    pendingRefresh = false;
     visible = false;
     backdrop.hidden = true;
   };
@@ -72,10 +76,29 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     options.onThemeChange();
   };
 
+  const resolveChannelColor = (prefs: ThemePreferences, ch: CustomChannel): string => {
+    const preset = THEME_PRESETS.find((p) => p.id === prefs.presetId);
+    if (!preset) return prefs[ch];
+    return ch === 'customBg' ? preset.bg : ch === 'customPanel' ? preset.panel : preset.accent;
+  };
+
+  let chipEls: Partial<Record<CustomChannel, HTMLElement>> = {};
+  let presetCardEls: Array<{ id: string; el: HTMLButtonElement }> = [];
+  const syncCustomTabChips = () => {
+    const cur = getActiveThemePreferences();
+    for (const ch of CUSTOM_CHANNELS) {
+      const chip = chipEls[ch.key];
+      if (chip) chip.style.backgroundColor = resolveChannelColor(cur, ch.key);
+    }
+    for (const entry of presetCardEls) {
+      entry.el.classList.toggle('is-active', entry.id === cur.presetId);
+    }
+  };
+
   const buildCustomPicker = (prefs: ThemePreferences) => {
     const spec = CUSTOM_CHANNELS.find((c) => c.key === activeChannel) ?? CUSTOM_CHANNELS[0]!;
     picker = createColorPicker({
-      initialColor: prefs[spec.key],
+      initialColor: resolveChannelColor(prefs, spec.key),
       swatches: spec.swatches,
       label: `Custom ${spec.label} Color`,
       onChange: (hex) => {
@@ -86,27 +109,20 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
           : {};
         applyThemePreferences({ ...cur, ...base, presetId: 'custom', [spec.key]: hex }, true);
         syncCustomTabChips();
-        options.onThemeChange();
+        updatingCustomColor = true;
+        try {
+          options.onThemeChange();
+        } finally {
+          updatingCustomColor = false;
+        }
       },
     });
   };
 
-  let chipEls: Partial<Record<CustomChannel, HTMLElement>> = {};
-  const syncCustomTabChips = () => {
-    const cur = getActiveThemePreferences();
-    const preset = THEME_PRESETS.find((p) => p.id === cur.presetId);
-    const valFor = (k: CustomChannel) =>
-      preset ? (k === 'customBg' ? preset.bg : k === 'customPanel' ? preset.panel : preset.accent) : cur[k];
-    for (const ch of CUSTOM_CHANNELS) {
-      const chip = chipEls[ch.key];
-      if (chip) chip.style.backgroundColor = valFor(ch.key);
-    }
-  };
-
   const render = () => {
+    pendingRefresh = false;
     modal.innerHTML = '';
     const prefs = getActiveThemePreferences();
-    const activePreset = THEME_PRESETS.find((p) => p.id === prefs.presetId);
 
     const header = mk('div', 'setup-header');
     header.append(mk('h2', 'setup-title', '🎨 Appearance & UI'), mkBtn('Close (Esc)', close));
@@ -116,6 +132,7 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     // 1. Curated Theme Presets
     const presetSec = addLobbySection('Theme Presets');
     const presetGrid = mk('div', 'theme-preset-grid');
+    presetCardEls = [];
     for (const preset of THEME_PRESETS) {
       const card = document.createElement('button');
       card.type = 'button';
@@ -135,6 +152,7 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
           customAccent: preset.accent,
         });
       });
+      presetCardEls.push({ id: preset.id, el: card });
       presetGrid.appendChild(card);
     }
     presetSec.appendChild(presetGrid);
@@ -148,13 +166,7 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
       btn.type = 'button';
       btn.className = activeChannel === ch.key ? 'primary theme-chan-btn' : 'theme-chan-btn';
       const chip = mk('span', 'theme-chan-chip');
-      chip.style.backgroundColor = activePreset
-        ? ch.key === 'customBg'
-          ? activePreset.bg
-          : ch.key === 'customPanel'
-            ? activePreset.panel
-            : activePreset.accent
-        : prefs[ch.key];
+      chip.style.backgroundColor = resolveChannelColor(prefs, ch.key);
       chipEls[ch.key] = chip;
       btn.append(chip, mk('span', '', ch.label));
       btn.addEventListener('click', () => {
@@ -271,9 +283,17 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     modal.append(header, body, footer);
   };
 
+  modal.addEventListener('focusout', () => {
+    if (!visible || !pendingRefresh) return;
+    window.setTimeout(() => {
+      if (visible && pendingRefresh && !isEditingFormControl(modal)) render();
+    }, 0);
+  });
+
   return {
     el: backdrop,
     open: () => {
+      pendingRefresh = false;
       visible = true;
       render();
       backdrop.hidden = false;
@@ -281,7 +301,12 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     close,
     isOpen: () => visible,
     refresh: () => {
-      if (visible) render();
+      if (!visible || updatingCustomColor) return;
+      if (isEditingFormControl(modal)) {
+        pendingRefresh = true;
+        return;
+      }
+      render();
     },
   };
 }

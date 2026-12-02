@@ -27,12 +27,18 @@ export const AVATAR_COLOR_SWATCHES: readonly string[] = [
 const HEX6_RE = /^#?[0-9a-fA-F]{6}$/;
 const HEX3_RE = /^#?[0-9a-fA-F]{3}$/;
 
-export function normalizeHex(raw: string): string | null {
+/** Normalizes a full 6-digit hex color string (`#RRGGBB` or `RRGGBB`), ignoring 3-digit prefixes while typing. */
+export function normalizeHex6(raw: string): string | null {
   const trimmed = raw.trim();
-  if (HEX6_RE.test(trimmed)) {
-    const clean = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
-    return `#${clean.toLowerCase()}`;
-  }
+  if (!HEX6_RE.test(trimmed)) return null;
+  const clean = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
+  return `#${clean.toLowerCase()}`;
+}
+
+export function normalizeHex(raw: string): string | null {
+  const hex6 = normalizeHex6(raw);
+  if (hex6) return hex6;
+  const trimmed = raw.trim();
   if (HEX3_RE.test(trimmed)) {
     const clean = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed;
     const expanded = clean
@@ -234,17 +240,32 @@ export function createColorPicker(options: ColorPickerOptions): ColorPickerContr
     commitFromHsv();
   });
 
+  function commitHexInput(allowShorthand: boolean, syncText: boolean): void {
+    const norm = allowShorthand ? normalizeHex(hexInput.value) : normalizeHex6(hexInput.value);
+    if (norm) {
+      const changed = norm !== currentHex;
+      currentHex = norm;
+      const nextHsv = hexToHsv(norm);
+      hsv = nextHsv.s === 0 ? { ...nextHsv, h: hsv.h } : nextHsv;
+      syncUi(false);
+      if (changed) options.onChange(currentHex);
+    }
+    if (syncText) {
+      hexInput.value = currentHex.toUpperCase();
+    }
+  }
+
   hexInput.addEventListener('input', () => {
-    const norm = normalizeHex(hexInput.value);
-    if (!norm) return;
-    currentHex = norm;
-    const nextHsv = hexToHsv(norm);
-    hsv = nextHsv.s === 0 ? { ...nextHsv, h: hsv.h } : nextHsv;
-    syncUi(false);
-    options.onChange(currentHex);
+    commitHexInput(false, false);
+  });
+  hexInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitHexInput(true, true);
+    }
   });
   hexInput.addEventListener('blur', () => {
-    hexInput.value = currentHex.toUpperCase();
+    commitHexInput(true, true);
   });
 
   syncUi(true);
