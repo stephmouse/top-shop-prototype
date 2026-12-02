@@ -1,11 +1,14 @@
 export type ThemePresetId = 'midnight' | 'retro_ps1' | 'sakura' | 'arcade_neon' | 'daylight' | 'custom';
 
+export type BoardStyle = 'classic' | 'memphis';
+
 export type ColorBlindMode = 'off' | 'deuteranopia' | 'protanopia' | 'tritanopia' | 'high_contrast';
 
 export type PurchaseSortOrder = 'cheapest' | 'expensive';
 
 export interface ThemePreferences {
   presetId: ThemePresetId;
+  boardStyle: BoardStyle;
   customBg: string;
   customPanel: string;
   customAccent: string;
@@ -45,6 +48,15 @@ export const THEME_PRESETS: readonly ThemePresetDef[] = [
   { id: 'sakura', name: 'Sakura Pastel', tagline: 'Soft blossom daylight', bg: '#fbeaf1', panel: '#ffffff', accent: '#db2777' },
   { id: 'arcade_neon', name: 'Arcade Neon', tagline: 'Obsidian & electric cyan', bg: '#0b0a18', panel: '#171430', accent: '#22d3ee' },
   { id: 'daylight', name: 'Daylight', tagline: 'Crisp high-contrast light', bg: '#e9eff6', panel: '#ffffff', accent: '#2563eb' },
+];
+
+export const BOARD_STYLE_OPTIONS: ReadonlyArray<{ id: BoardStyle; label: string; desc: string }> = [
+  { id: 'classic', label: 'Classic Minimal', desc: 'Clean wireframe mall cards matching your active theme.' },
+  {
+    id: 'memphis',
+    label: '80s Memphis Mall (Preview)',
+    desc: 'Bright sunny pastel terrazzo atrium & stylized graphic storefronts.',
+  },
 ];
 
 export const COLOR_BLIND_OPTIONS: ReadonlyArray<{ id: ColorBlindMode; label: string; desc: string }> = [
@@ -92,6 +104,7 @@ export const SEAT_DASH_ARRAYS: readonly string[] = [
 
 export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
   presetId: 'midnight',
+  boardStyle: 'classic',
   customBg: '#12161f',
   customPanel: '#1b2230',
   customAccent: '#4da3ff',
@@ -182,6 +195,7 @@ export function sanitizeThemePreferences(raw: unknown): ThemePreferences {
 
   return {
     presetId: validPreset,
+    boardStyle: rec.boardStyle === 'memphis' ? 'memphis' : 'classic',
     customBg: cleanHex(rec.customBg, DEFAULT_THEME_PREFERENCES.customBg),
     customPanel: cleanHex(rec.customPanel, DEFAULT_THEME_PREFERENCES.customPanel),
     customAccent: cleanHex(rec.customAccent, DEFAULT_THEME_PREFERENCES.customAccent),
@@ -472,6 +486,7 @@ export function applyThemePreferences(prefs: ThemePreferences, persist = false):
       root.style.setProperty(key, val);
     }
     root.dataset.themeMode = isLight ? 'light' : 'dark';
+    root.dataset.boardStyle = clean.boardStyle;
     root.dataset.cbMode = clean.colorBlindMode;
     root.dataset.ownerBadges = clean.showOwnerBadges ? 'true' : 'false';
     root.dataset.cashColors = clean.colorCodeCash ? 'true' : 'false';

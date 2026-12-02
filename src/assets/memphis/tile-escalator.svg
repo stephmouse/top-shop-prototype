@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" preserveAspectRatio="none">
+  <defs>
+    <clipPath id="balustrade-clip">
+      <path d="M 28 214 A 22 22 0 0 1 28 170 L 48 170 L 192 38 L 228 38 A 22 22 0 0 1 228 82 L 192 82 L 48 214 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Sunlit Cream Mall Atrium Backdrop -->
+  <rect width="256" height="256" fill="#fff8ec" />
+
+  <!-- Subtle Memphis Pastel Backdrop Shapes (top-left & bottom-right away from stairs) -->
+  <g opacity="0.55">
+    <circle cx="40" cy="44" r="14" fill="#ffe066" stroke="#1e2238" stroke-width="2.5" />
+    <polygon points="72,24 90,18 86,38" fill="#7ef0d2" stroke="#1e2238" stroke-width="2.5" stroke-linejoin="round" />
+    <rect x="206" y="198" width="22" height="22" rx="4" transform="rotate(18 217 209)" fill="#c8a6ff" stroke="#1e2238" stroke-width="2.5" />
+    <circle cx="172" cy="224" r="8" fill="#ff7a8a" stroke="#1e2238" stroke-width="2.5" />
+  </g>
+
+  <!-- Floor Landing Support Ledges -->
+  <g stroke="#1e2238" stroke-width="2.5">
+    <rect x="0" y="238" width="76" height="18" fill="#f3dfc1" />
+    <rect x="202" y="106" width="54" height="14" fill="#f3dfc1" />
+  </g>
+
+  <!-- Far Handrail Edge peeking behind stair steps for 3D depth -->
+  <path
+    d="M 42 158 L 184 28 L 214 28"
+    fill="none"
+    stroke="#1e2238"
+    stroke-width="6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.35"
+  />
+
+  <!-- Staircase 3D Step Bodies (back treads + risers visible above/below nameplate) -->
+  <!-- Step fill volume behind sawtooth profile down to truss top -->
+  <polygon
+    points="24,214 48,214 48,192 72,192 72,170 96,170 96,148 120,148 120,126 144,126 144,104 168,104 168,82 192,82 232,82 232,96 192,96 48,228 24,228"
+    fill="#7fa2be"
+    stroke="#1e2238"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Individual Side-Profile Step Treads & Butter-Yellow Safety Lips -->
+  <g stroke="#1e2238" stroke-width="2" stroke-linejoin="round">
+    <!-- Bottom landing plate -->
+    <rect x="24" y="209" width="24" height="5" fill="#ffe066" />
+    <!-- Step 1 -->
+    <rect x="48" y="192" width="24" height="6" fill="#eef5fa" />
+    <rect x="48" y="192" width="6" height="6" fill="#ffe066" />
+    <!-- Step 2 -->
+    <rect x="72" y="170" width="24" height="6" fill="#eef5fa" />
+    <rect x="72" y="170" width="6" height="6" fill="#ffe066" />
+    <!-- Step 3 -->
+    <rect x="96" y="148" width="24" height="6" fill="#eef5fa" />
+    <rect x="96" y="148" width="6" height="6" fill="#ffe066" />
+    <!-- Step 4 -->
+    <rect x="120" y="126" width="24" height="6" fill="#eef5fa" />
+    <rect x="120" y="126" width="6" height="6" fill="#ffe066" />
+    <!-- Step 5 -->
+    <rect x="144" y="104" width="24" height="6" fill="#eef5fa" />
+    <rect x="144" y="104" width="6" height="6" fill="#ffe066" />
+    <!-- Step 6 & Upper landing plate -->
+    <rect x="168" y="82" width="60" height="6" fill="#eef5fa" />
+    <rect x="168" y="82" width="8" height="6" fill="#ffe066" />
+  </g>
+
+  <!-- Translucent Sky-Cyan Glass Balustrade Panel -->
+  <g clip-path="url(#balustrade-clip)">
+    <rect x="0" y="0" width="256" height="256" fill="#9ce5ff" fill-opacity="0.48" />
+    <!-- Diagonal glass reflection streaks -->
+    <polygon points="36,240 162,10 182,10 56,240" fill="#ffffff" fill-opacity="0.65" />
+    <polygon points="104,240 230,10 242,10 116,240" fill="#ffffff" fill-opacity="0.45" />
+    <!-- Brushed aluminum inner skirt guard along step base -->
+    <polygon
+      points="12,214 48,214 192,82 244,82 244,72 188,72 44,204 12,204"
+      fill="#d8e8f2"
+      stroke="#1e2238"
+      stroke-width="2"
+    />
+  </g>
+
+  <!-- Crisp Outline around Glass Balustrade Interior Edge -->
+  <path
+    d="M 28 214 A 22 22 0 0 1 28 170 L 48 170 L 192 38 L 228 38 A 22 22 0 0 1 228 82 L 192 82 L 48 214 Z"
+    fill="none"
+    stroke="#1e2238"
+    stroke-width="2.5"
+    stroke-linejoin="round"
+  />
+
+  <!-- Chunky Diagonal Escalator Chassis / Under-Truss (Pastel Mint + Coral & Lavender Memphis Stripe) -->
+  <g stroke="#1e2238" stroke-width="3" stroke-linejoin="round">
+    <polygon
+      points="14,214 48,214 192,82 242,82 242,112 206,112 62,244 14,244"
+      fill="#7ef0d2"
+    />
+    <!-- Recessed Memphis coral diagonal side trim bar -->
+    <polygon
+      points="22,223 50,223 194,91 234,91 234,102 199,102 55,234 22,234"
+      fill="#ff7a8a"
+      stroke-width="2.5"
+    />
+    <!-- Lavender mechanical end-cap plates -->
+    <rect x="14" y="214" width="18" height="30" rx="3" fill="#c8a6ff" />
+    <rect x="224" y="82" width="18" height="30" rx="3" fill="#c8a6ff" />
+  </g>
+
+  <!-- Continuous Rounded Moving Handrail Belt (Dark Navy Rubber + Sky-Cyan Specular Shine) -->
+  <!-- Outer dark ink stroke -->
+  <path
+    d="M 28 214 A 22 22 0 0 1 28 170 L 48 170 L 192 38 L 228 38 A 22 22 0 0 1 228 82"
+    fill="none"
+    stroke="#1e2238"
+    stroke-width="11"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Dark-navy rubber handrail core -->
+  <path
+    d="M 28 214 A 22 22 0 0 1 28 170 L 48 170 L 192 38 L 228 38 A 22 22 0 0 1 228 82"
+    fill="none"
+    stroke="#2b3252"
+    stroke-width="6.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Glossy sky-cyan cel highlight along handrail -->
+  <path
+    d="M 10 192 A 22 22 0 0 1 28 170 L 48 170 L 192 38 L 228 38 A 22 22 0 0 1 247 52"
+    fill="none"
+    stroke="#72d6ff"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

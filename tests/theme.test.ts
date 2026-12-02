@@ -3,6 +3,7 @@ import { PLAYER_COLORS } from '../src/config/balance';
 import { tokenizeMoneyText } from '../src/ui/moneyText';
 import {
   applyThemePreferences,
+  BOARD_STYLE_OPTIONS,
   COLOR_BLIND_PALETTES,
   contrastRatio,
   DEFAULT_THEME_PREFERENCES,
@@ -260,5 +261,17 @@ describe('Money Text Tokenizer', () => {
       { text: 'No money mentioned', isMoney: false, isLoss: false },
     ]);
     expect(tokenizeMoneyText('')).toEqual([]);
+  });
+});
+
+describe('Board Art Style preference', () => {
+  it('defaults to classic, sanitizes memphis cleanly, and applies boardStyle dataset', () => {
+    expect(BOARD_STYLE_OPTIONS.map((o) => o.id)).toEqual(['classic', 'memphis']);
+    expect(DEFAULT_THEME_PREFERENCES.boardStyle).toBe('classic');
+    expect(sanitizeThemePreferences({ boardStyle: 'memphis' }).boardStyle).toBe('memphis');
+    expect(sanitizeThemePreferences({ boardStyle: 'invalid_style' }).boardStyle).toBe('classic');
+    expect(applyThemePreferences({ ...DEFAULT_THEME_PREFERENCES, boardStyle: 'memphis' }, false).boardStyle).toBe(
+      'memphis'
+    );
   });
 });

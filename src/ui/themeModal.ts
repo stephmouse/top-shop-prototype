@@ -5,6 +5,7 @@ import { addLobbySection, mk, mkBtn } from './lobbyRoomView';
 import { isEditingFormControl } from './playerProfile';
 import {
   applyThemePreferences,
+  BOARD_STYLE_OPTIONS,
   COLOR_BLIND_OPTIONS,
   DEFAULT_THEME_PREFERENCES,
   getActiveThemePreferences,
@@ -157,6 +158,18 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     }
     presetSec.appendChild(presetGrid);
 
+    // 1b. Board Art Style
+    const boardSec = addLobbySection('Board Art Style');
+    const boardGrid = mk('div', 'theme-cb-grid');
+    for (const opt of BOARD_STYLE_OPTIONS) {
+      boardGrid.appendChild(
+        mkBtn(opt.label, () => commit({ boardStyle: opt.id }), prefs.boardStyle === opt.id ? 'primary' : '')
+      );
+    }
+    const activeBoardStyle =
+      BOARD_STYLE_OPTIONS.find((o) => o.id === prefs.boardStyle) ?? BOARD_STYLE_OPTIONS[0]!;
+    boardSec.append(boardGrid, mk('div', 'setup-muted', activeBoardStyle.desc));
+
     // 2. Custom Interface Colors
     const customSec = addLobbySection('Custom Interface Colors');
     const chanTabs = mk('div', 'theme-channel-tabs');
@@ -270,7 +283,7 @@ export function createThemeModal(options: ThemeModalOptions): ThemeModalControll
     );
     sortSec.appendChild(sortGrid);
 
-    body.append(presetSec, customSec, cbSec, sortSec);
+        body.append(presetSec, boardSec, customSec, cbSec, sortSec);
 
     const footer = mk('div', 'setup-footer');
     footer.append(

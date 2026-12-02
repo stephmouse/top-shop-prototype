@@ -1,0 +1,371 @@
+/* =========================================================================
+   80s Sunny Pastel Memphis Mall — Board Skin (Preview)
+   Every rule is strictly scoped under html[data-board-style="memphis"] so
+   Classic Minimal mode remains untouched.
+   ========================================================================= */
+
+html[data-board-style="memphis"] .board-viewport {
+  background-color: #fff6e8;
+  background-image: url('../assets/memphis/mall-backdrop.png');
+  background-size: 260px 260px;
+  background-repeat: repeat;
+  border: 3px solid #1e2238;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 8px 0 rgba(114, 214, 255, 0.35),
+    4px 4px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid {
+  gap: 9px 8px;
+  padding: 14px;
+}
+
+/* Base non-void tile framing */
+html[data-board-style="memphis"] .board-grid .tile:where(:not(.tile--void)) {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 2px solid #1e2238;
+  border-radius: 8px;
+  box-shadow: 3px 3px 0 #1e2238;
+  color: #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--void {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Tile Facade Artwork Mapping */
+html[data-board-style="memphis"] .board-grid .tile--shop.is-vacant {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/tile-vacant.png');
+  border-style: dashed;
+  opacity: 1;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.cat-food {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/shop-food.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.cat-fashion {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/shop-fashion.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.cat-tech {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/shop-tech.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.cat-hobby {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/shop-hobby.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.cat-market {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/shop-market.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.cat-luxury {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/shop-luxury.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--bank {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/tile-bank.png');
+}
+
+html[data-board-style="memphis"] .board-grid .tile--elevator {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/tile-elevator.png');
+  box-shadow:
+    3px 3px 0 #1e2238,
+    inset 3px 0 0 #72d6ff,
+    inset -3px 0 0 #72d6ff;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--escalator {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/tile-escalator.svg');
+  background-size: 100% 100%;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--escalator.esc-join-up {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top-style: dashed;
+  border-top-color: #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--escalator.esc-join-down {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-style: dashed;
+  border-bottom-color: #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--escalator.esc-split-below {
+  border-bottom: 5px solid #ff7a8a;
+  box-shadow:
+    inset 0 -3px 0 #1e2238,
+    3px 3px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--escalator.esc-split-above {
+  border-top: 5px solid #ff7a8a;
+  box-shadow:
+    inset 0 3px 0 #1e2238,
+    3px 3px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--esc-shaft {
+  background-color: #fff8ec;
+  background-image: url('../assets/memphis/tile-escalator.svg');
+  background-size: 100% 100%;
+  border-left: 2px solid #1e2238;
+  border-right: 2px solid #1e2238;
+  border-top: 2px dashed #1e2238;
+  border-bottom: 2px dashed #1e2238;
+  border-radius: 0;
+  box-shadow: none;
+  opacity: 0.92;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--hallway {
+  background-color: #fff8ec;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(126, 240, 210, 0.35) 0 6px,
+      transparent 6px 14px
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 224, 102, 0.38) 0%,
+      rgba(255, 248, 236, 0.92) 50%,
+      rgba(255, 122, 138, 0.24) 100%
+    );
+  background-size: auto;
+  border-top: 2px solid #1e2238;
+  border-bottom: 2px solid #1e2238;
+  border-left: 1.5px dashed rgba(30, 34, 56, 0.48);
+  border-right: 1.5px dashed rgba(30, 34, 56, 0.48);
+  border-radius: 3px;
+  box-shadow: none;
+  opacity: 0.94;
+}
+
+/* High-Contrast Readability Over Artwork (Dark & Light HUD Presets) */
+html[data-board-style="memphis"] .board-grid .tile-header {
+  color: #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile.is-owned .tile-header {
+  padding-top: 8px;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-header > span:first-child {
+  background: rgba(255, 250, 240, 0.92);
+  color: #1e2238;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(30, 34, 56, 0.4);
+  font-size: 9.5px;
+  line-height: 1.15;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-body {
+  background: rgba(255, 250, 240, 0.93);
+  border: 1.5px solid #1e2238;
+  border-radius: 6px;
+  padding: 2px 4px 3px;
+  box-shadow: 0 1px 0 rgba(30, 34, 56, 0.25);
+  color: #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-name,
+html[data-board-style="memphis"] .board-canvas.is-zoomed-out .tile-name {
+  color: #1e2238;
+  font-weight: 800;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-signature .tile-name-text {
+  color: #92400e;
+  font-weight: 800;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-stats,
+html[data-board-style="memphis"] .board-canvas.is-zoomed-out .tile-stats {
+  color: #3b4363;
+  font-weight: 700;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-stats .price-original {
+  color: #64748b;
+  opacity: 0.85;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-stats .cash-amt {
+  color: #0f766e;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-stats .cash-amt.is-asset {
+  color: #1d4ed8;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-stats .cash-amt.is-loss {
+  color: #be123c;
+}
+
+html[data-board-style="memphis"][data-cash-colors="false"] .board-grid .tile-stats .cash-amt,
+html[data-board-style="memphis"][data-cash-colors="false"] .board-grid .tile-stats .cash-amt.is-asset,
+html[data-board-style="memphis"][data-cash-colors="false"] .board-grid .tile-stats .cash-amt.is-loss {
+  color: inherit;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-icon {
+  filter: drop-shadow(0 0.5px 0 rgba(30, 34, 56, 0.45));
+}
+
+html[data-board-style="memphis"] .board-grid .tile--bank .tile-icon { color: #b45309; }
+html[data-board-style="memphis"] .board-grid .tile--elevator .tile-icon { color: #0369a1; }
+html[data-board-style="memphis"] .board-grid .tile--escalator .tile-icon,
+html[data-board-style="memphis"] .board-grid .tile--esc-shaft .tile-icon { color: #0f766e; }
+
+/* Dynamic Gameplay Overlays (Awnings, Chains, Shelf Pips, Badges, Selection) */
+html[data-board-style="memphis"] .board-grid .tile-awning {
+  height: 10px;
+  border-bottom: 2px solid #1e2238;
+  z-index: 1;
+}
+
+html[data-board-style="memphis"]:not([data-owner-badges="true"]) .board-grid .tile-awning {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--owner-color, #ff7a8a) 0 10px,
+    rgba(255, 250, 240, 0.65) 10px 15px
+  );
+}
+
+html[data-board-style="memphis"] .board-grid .tile-owner-tag {
+  border: 1.5px solid #1e2238;
+  box-shadow: 1px 1px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.chain-left {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-color: var(--owner-color, #ff7a8a);
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-owned.chain-right {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right-color: var(--owner-color, #ff7a8a);
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.chain-l4 {
+  box-shadow:
+    3px 3px 0 #1e2238,
+    inset 0 0 0 2px #f59e0b,
+    0 0 0 2px #ffe066;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--shop.is-signature {
+  outline: 2px solid #ff7a8a;
+  outline-offset: -4px;
+}
+
+html[data-board-style="memphis"] .board-grid .shelf-pip {
+  height: 6px;
+  border: 1.5px solid #1e2238;
+  border-radius: 2px;
+}
+
+html[data-board-style="memphis"] .board-grid .shelf-pip.is-empty {
+  background: #f1e6d2;
+  border: 1.5px dashed rgba(30, 34, 56, 0.45);
+}
+
+html[data-board-style="memphis"]:not([data-cb-mode="off"]) .board-grid .shelf-pip:not(.is-empty) {
+  width: 13px;
+  height: 12px;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-badge {
+  border: 1.5px solid #1e2238;
+  box-shadow: 1px 1px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile.active-tile {
+  box-shadow:
+    0 0 0 3px #ffe066,
+    0 0 0 5px #1e2238,
+    4px 4px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--next-step {
+  box-shadow:
+    0 0 0 3px #72d6ff,
+    3px 3px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile--end-target {
+  outline: 3px solid #10b981;
+  outline-offset: 2px;
+  border-color: #1e2238;
+  box-shadow:
+    0 0 0 2px #1e2238,
+    0 0 14px rgba(16, 185, 129, 0.55);
+}
+
+html[data-board-style="memphis"] .board-grid .tile--end-target:hover {
+  outline-color: #10b981;
+  box-shadow:
+    0 0 0 3px #1e2238,
+    0 0 18px rgba(16, 185, 129, 0.78);
+}
+
+html[data-board-style="memphis"] .board-grid .tile--pick-target {
+  border-color: #1e2238;
+  box-shadow:
+    0 0 0 3px var(--tile-pick-color),
+    0 0 0 5px #1e2238,
+    0 0 14px color-mix(in srgb, var(--tile-pick-color) 45%, transparent);
+}
+
+html[data-board-style="memphis"] .board-grid .tile--pick-selected {
+  border-color: #1e2238;
+  box-shadow:
+    0 0 0 3px #10b981,
+    0 0 0 5px #1e2238,
+    0 0 16px rgba(16, 185, 129, 0.65);
+}
+
+html[data-board-style="memphis"] .board-grid .tile--pick-hover {
+  border-color: #1e2238;
+  box-shadow:
+    0 0 0 3px #ffe066,
+    0 0 0 5px #1e2238,
+    0 0 18px rgba(114, 214, 255, 0.85);
+}
+
+html[data-board-style="memphis"] .board-grid .tile-sale-tag {
+  border: 2px solid #1e2238;
+  box-shadow: 2px 2px 0 #1e2238;
+}
+
+html[data-board-style="memphis"] .board-grid .tile-shutter {
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(30, 34, 56, 0.94) 0 6px,
+    rgba(59, 67, 99, 0.94) 6px 8px
+  );
+  border-bottom: 3px solid #ff7a8a;
+}
